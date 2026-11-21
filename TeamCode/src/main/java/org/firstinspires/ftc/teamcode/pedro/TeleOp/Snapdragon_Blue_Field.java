@@ -54,10 +54,10 @@ public class Snapdragon_Blue_Field extends LinearOpMode {
 
     static final double DRIVE_SPEED = 0.45;
     // Measured peak rpm (FL 5186, BL 5186, FR 5314, BR 5229) matched to the slowest motor
-    static final double DRIVE_SCALE_FL = 1.0;
+    static final double DRIVE_SCALE_FL = 0.965;
     static final double DRIVE_SCALE_BL = 1.0;
-    static final double DRIVE_SCALE_FR = 0.976;
-    static final double DRIVE_SCALE_BR = 0.992;
+    static final double DRIVE_SCALE_FR = 0.927;
+    static final double DRIVE_SCALE_BR = 0.929;
     static final double SHOOTER_RPM = 2400.0;
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.

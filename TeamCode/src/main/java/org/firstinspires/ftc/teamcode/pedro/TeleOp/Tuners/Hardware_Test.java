@@ -19,11 +19,13 @@ import com.qualcomm.robotcore.util.Range;
  *   Left stick Y  (up = increase) = blocker position
  *   Dpad up = flowerBar up position, Dpad down = flowerBar down position
  */
-@Disabled
+//@Disabled
 @TeleOp(name = "Hardware Test", group = "Test")
 public class Hardware_Test extends LinearOpMode {
 
-    static final double MOTOR_POWER = 0.5;
+    static final double TICKS_PER_REV = 28.0; // same as the other tuners (drive motors and flywheel)
+    static final double MOTOR_POWER = 1.0;
+    private final double[] peakRpm = new double[6]; // FL, FR, BL, BR, intake, flywheel
     static final double STICK_DEADBAND = 0.1;
     static final double SERVO_SPEED_PER_SEC = 0.5; // position change per second at full stick
     static final double SERVO_START_POS = 0.204; // blocker start (blocking)
@@ -32,11 +34,11 @@ public class Hardware_Test extends LinearOpMode {
 
     @Override
     public void runOpMode() throws InterruptedException {
-        DcMotor frontLeftMotor = hardwareMap.get(DcMotor.class, "frontLeftMotor");
-        DcMotor frontRightMotor = hardwareMap.get(DcMotor.class, "frontRightMotor");
-        DcMotor backLeftMotor = hardwareMap.get(DcMotor.class, "backLeftMotor");
-        DcMotor backRightMotor = hardwareMap.get(DcMotor.class, "backRightMotor");
-        DcMotor intake = hardwareMap.get(DcMotor.class, "intake");
+        DcMotorEx frontLeftMotor = hardwareMap.get(DcMotorEx.class, "frontLeftMotor");
+        DcMotorEx frontRightMotor = hardwareMap.get(DcMotorEx.class, "frontRightMotor");
+        DcMotorEx backLeftMotor = hardwareMap.get(DcMotorEx.class, "backLeftMotor");
+        DcMotorEx backRightMotor = hardwareMap.get(DcMotorEx.class, "backRightMotor");
+        DcMotorEx intake = hardwareMap.get(DcMotorEx.class, "intake");
         DcMotorEx flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
         Servo blocker = hardwareMap.get(Servo.class, "blocker");
         Servo flowerBar = hardwareMap.get(Servo.class, "flowerBar");
@@ -91,14 +93,13 @@ public class Hardware_Test extends LinearOpMode {
             blocker.setPosition(blockerPos);
             flowerBar.setPosition(flowerBarPos);
 
-            telemetry.addLine("--- Motors (power | encoder ticks) ---");
-            motorLine("A frontLeftMotor", frontLeftMotor);
-            motorLine("B frontRightMotor", frontRightMotor);
-            motorLine("X backLeftMotor", backLeftMotor);
-            motorLine("Y backRightMotor", backRightMotor);
-            motorLine("RB intake", intake);
-            motorLine("LB flywheel", flywheel);
-            telemetry.addData("flywheel velocity (ticks/s)", "%.0f", flywheel.getVelocity());
+            telemetry.addLine("--- Motors (power | rpm | peak rpm) ---");
+            motorLine("A frontLeftMotor", frontLeftMotor, 0);
+            motorLine("B frontRightMotor", frontRightMotor, 1);
+            motorLine("X backLeftMotor", backLeftMotor, 2);
+            motorLine("Y backRightMotor", backRightMotor, 3);
+            motorLine("RB intake", intake, 4);
+            motorLine("LB flywheel", flywheel, 5);
             telemetry.addData("Battery (V)", "%.2f", hardwareMap.voltageSensor.iterator().next().getVoltage());
             telemetry.addLine("--- Servos ---");
             telemetry.addData("blocker (left stick Y)", "%.3f", blockerPos);
@@ -119,7 +120,9 @@ public class Hardware_Test extends LinearOpMode {
         return Range.clip(position + stick * SERVO_SPEED_PER_SEC * dtSeconds, 0.0, 1.0);
     }
 
-    private void motorLine(String label, DcMotor motor) {
-        telemetry.addData(label, "%.2f | %d", motor.getPower(), motor.getCurrentPosition());
+    private void motorLine(String label, DcMotorEx motor, int index) {
+        double rpm = motor.getVelocity() * 60.0 / TICKS_PER_REV;
+        peakRpm[index] = Math.max(peakRpm[index], Math.abs(rpm));
+        telemetry.addData(label, "%.2f | %.0f | %.0f", motor.getPower(), rpm, peakRpm[index]);
     }
 }

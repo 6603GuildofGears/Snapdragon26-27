@@ -25,22 +25,22 @@ public class Mega_Auto extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(88, 130, 270);
-    private final Pose startshoottocornerintake = poseFactory.of(120, 130, 0);
+    private final Pose startshoottocornerintake = poseFactory.of(116, 126, 0);
     private final Pose startshoottocornerintakeControl1 = poseFactory.of(100, 100, 0);
-    private final Pose cornerintaketoshoot2Start = poseFactory.of(120, 130, 0);
-    private final Pose cornerintaketoshoot2 = poseFactory.of(135, 130, 0);
-    private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(135, 132, 0);
+    private final Pose cornerintaketoshoot2Start = poseFactory.of(116, 126, 0);
+    private final Pose cornerintaketoshoot2 = poseFactory.of(132, 126, 0);
+    private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(132, 126, 0);
     private final Pose cornerintaketoshoot2bridge = poseFactory.of(84, 120, 90);
     private final Pose bridge1toshoot2Start = poseFactory.of(84, 120, 90);
-    private final Pose bridge1toshoot2 = poseFactory.of(84, 8, 90);
-    private final Pose shoot2toflowerbridgeStart = poseFactory.of(84, 8, 90);
+    private final Pose bridge1toshoot2 = poseFactory.of(84, 12, 90);
+    private final Pose shoot2toflowerbridgeStart = poseFactory.of(84, 12, 90);
     private final Pose shoot2toflowerbridge = poseFactory.of(84, 24, 270);
-    private final Pose bridge2toflower = poseFactory.of(96, 8, 270);
+    private final Pose bridge2toflower = poseFactory.of(96, 12, 270);
     private final Pose bridge2toflowerControl1 = poseFactory.of(96, 24, 0);
-    private final Pose flowertoshoot2birdgeStart = poseFactory.of(96, 8, 270);
+    private final Pose flowertoshoot2birdgeStart = poseFactory.of(96, 12, 270);
     private final Pose flowertoshoot2birdge = poseFactory.of(84, 24, 90);
     private final Pose flowertoshoot2birdgeControl1 = poseFactory.of(96, 24, 0);
-    private final Pose bridgetoshoot2afterflower = poseFactory.of(84, 8, 90);
+    private final Pose bridgetoshoot2afterflower = poseFactory.of(84, 12, 90);
     private final Pose thirdshottopark = poseFactory.of(136, 30, 90);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 30, 0);
 

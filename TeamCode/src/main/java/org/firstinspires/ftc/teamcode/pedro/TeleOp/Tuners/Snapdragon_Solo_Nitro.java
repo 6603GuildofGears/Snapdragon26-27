@@ -77,10 +77,10 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     static final double HARMONIC_RAMP_TIME_SEC = 0.1;
     static final int HARMONIC_RAMP_STEPS = 5; // 0.5, 0.75, 0.875, 0.9375, 0.96875, then full target
     // Measured peak rpm (FL 5186, BL 5186, FR 5314, BR 5229) matched to the slowest motor
-    static final double DRIVE_SCALE_FL = 1.0;
+    static final double DRIVE_SCALE_FL = 0.965;
     static final double DRIVE_SCALE_BL = 1.0;
-    static final double DRIVE_SCALE_FR = 0.976;
-    static final double DRIVE_SCALE_BR = 0.992;
+    static final double DRIVE_SCALE_FR = 0.927;
+    static final double DRIVE_SCALE_BR = 0.929;
     static final double SHOOTER_RPM = 2425.0;
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
@@ -110,7 +110,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     static final double FEED_BOOST_RPM = 225.0;      // extra target rpm while feeding, to offset the drop from fast feeding
 
     // Reverse pulse on stick release to cancel momentum
-    static final double BRAKE_PULSE_POWER = 0.05;
+    static final double BRAKE_PULSE_POWER = 0.1;
     static final double BRAKE_PULSE_SEC = 0.25;
     static final double BRAKE_STOPPED_IN_PER_SEC = 2.0; // end the pulse early below this speed
     static final int CELL_COUNT   = 4;
