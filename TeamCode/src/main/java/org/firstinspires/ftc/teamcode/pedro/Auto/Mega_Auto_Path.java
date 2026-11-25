@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.pedro.Auto;
 
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
-
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -17,8 +17,9 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-@Autonomous(name = "Mega Auto", group = "Autonomous")
-public class Mega_Auto extends LinearOpMode {
+@Disabled
+@Autonomous(name = "Mega_Auto_Path", group = "Autonomous")
+public class Mega_Auto_Path extends LinearOpMode {
 
     private Follower follower;
 
@@ -30,19 +31,20 @@ public class Mega_Auto extends LinearOpMode {
     private final Pose cornerintaketoshoot2Start = poseFactory.of(116, 126, 0);
     private final Pose cornerintaketoshoot2 = poseFactory.of(132, 126, 0);
     private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(132, 126, 0);
-    private final Pose cornerintaketoshoot2bridge = poseFactory.of(84, 120, 90);
-    private final Pose bridge1toshoot2Start = poseFactory.of(84, 120, 90);
-    private final Pose bridge1toshoot2 = poseFactory.of(84, 12, 90);
-    private final Pose shoot2toflowerbridgeStart = poseFactory.of(84, 12, 90);
-    private final Pose shoot2toflowerbridge = poseFactory.of(84, 24, 270);
+    private final Pose cornerintaketoshoot2bridge = poseFactory.of(80, 120, 0);
+    private final Pose bridge1toshoot2Start = poseFactory.of(80, 120, 90);
+    private final Pose bridge1toshoot2 = poseFactory.of(80, 4, 90);
+    private final Pose shoot2toflowerbridgeStart = poseFactory.of(80, 16, 90);
+    private final Pose shoot2toflowerbridge = poseFactory.of(80, 24, 270);
     private final Pose bridge2toflower = poseFactory.of(96, 12, 270);
     private final Pose bridge2toflowerControl1 = poseFactory.of(96, 24, 0);
-    private final Pose flowertoshoot2birdgeStart = poseFactory.of(96, 12, 270);
-    private final Pose flowertoshoot2birdge = poseFactory.of(84, 24, 90);
-    private final Pose flowertoshoot2birdgeControl1 = poseFactory.of(96, 24, 0);
-    private final Pose bridgetoshoot2afterflower = poseFactory.of(84, 12, 90);
-    private final Pose thirdshottopark = poseFactory.of(136, 30, 90);
-    private final Pose thirdshottoparkControl1 = poseFactory.of(84, 30, 0);
+    private final Pose flowertoshoot2birdgeStart = poseFactory.of(92, 12, 270);
+    private final Pose flowertoshoot2birdge = poseFactory.of(80, 24, 90);
+    private final Pose flowertoshoot2birdgeControl1 = poseFactory.of(92, 24, 0);
+    // here
+    private final Pose bridgetoshoot2afterflower = poseFactory.of(80, 4, 90);
+    private final Pose thirdshottopark = poseFactory.of(128, 32, 90);
+    private final Pose thirdshottoparkControl1 = poseFactory.of(80, 32, 0);
 
     // Autonomous routine
     public Command autoRoutine() {
@@ -59,6 +61,7 @@ public class Mega_Auto extends LinearOpMode {
         );
     }
 
+    
     @Override
     public void runOpMode() {
         Scheduler.reset();
