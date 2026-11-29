@@ -14,17 +14,25 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.*;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.Shooter;
 
 @Autonomous(name = "Two_Tip_Solo", group = "Autonomous")
 public class Two_Tip_Solo extends LinearOpMode {
     static final double INTAKE_POWER = 1;
+    static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
 
     private Follower follower;
     private Shooter shooter;
+    private Limelight3A limelight;
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -80,8 +88,21 @@ public class Two_Tip_Solo extends LinearOpMode {
         follower.setPose(start);
         follower.update();
 
-        waitForStart();
-        if (isStopRequested()) return;
+        limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
+        if (limelight != null) {
+            limelight.pipelineSwitch(LIMELIGHT_PIPELINE);
+            limelight.start();
+        }
+
+        // Live tag check from the start pose: reposition the robot until the tags show as visible
+        while (!isStarted() && !isStopRequested()) {
+            addTagTelemetry();
+            telemetry.update();
+        }
+        if (isStopRequested()) {
+            if (limelight != null) limelight.stop();
+            return;
+        }
 
         schedule(autoRoutine());
 
@@ -90,6 +111,7 @@ public class Two_Tip_Solo extends LinearOpMode {
             shooter.update();
             Scheduler.execute();
 
+            addTagTelemetry();
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("heading", follower.pose().heading());
@@ -103,6 +125,41 @@ public class Two_Tip_Solo extends LinearOpMode {
         }
 
         shooter.stop();
+        if (limelight != null) limelight.stop();
+    }
+
+    /** Shows whether the Limelight sees any AprilTag, which IDs, and the nearest tag's distance. */
+    private void addTagTelemetry() {
+        if (limelight == null) {
+            telemetry.addData("Tags", "NO LIMELIGHT in the hardware config (named \"limelight\")");
+            return;
+        }
+
+        LLResult result = limelight.getLatestResult();
+        StringBuilder ids = new StringBuilder();
+        double nearest = Double.NaN;
+        if (result != null) {
+            for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+                ids.append(tag.getFiducialId()).append(' ');
+                Pose3D pose = tag.getTargetPoseCameraSpace();
+                if (pose == null) continue;
+                Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
+                double dist = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+                if (dist < 0.1) continue; // all-zero pose = 3D not enabled on the pipeline
+                if (Double.isNaN(nearest) || dist < nearest) nearest = dist;
+            }
+        }
+
+        if (ids.length() == 0) {
+            telemetry.addData("Tags", "NOT VISIBLE from here - move the robot and watch this line");
+        } else if (Double.isNaN(nearest)) {
+            telemetry.addData("Tags", "SEEN [" + ids.toString().trim() + "] but no 3D distance (enable 3D on the pipeline)");
+        } else {
+            telemetry.addData("Tags", String.format("VISIBLE [%s] nearest %.1f in",
+                    ids.toString().trim(), nearest));
+        }
+        telemetry.addData("Limelight", "connected=%b running=%b | last update %d ms ago",
+                limelight.isConnected(), limelight.isRunning(), limelight.getTimeSinceLastUpdate());
     }
 
     public Path startshoottocornerintake() {
