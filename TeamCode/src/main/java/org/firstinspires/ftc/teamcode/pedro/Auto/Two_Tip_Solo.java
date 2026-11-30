@@ -28,6 +28,8 @@ import org.firstinspires.ftc.teamcode.pedro.Shooter;
 @Autonomous(name = "Two_Tip_Solo", group = "Autonomous")
 public class Two_Tip_Solo extends LinearOpMode {
     static final double INTAKE_POWER = 1;
+    static final double CORNER_INTAKE_PATH_SPEED = 0.4; // fraction of max speed on the path leaving the corner
+    static final double CORNER_WAIT_SEC = 0.5; // sit at the corner with the intake running before leaving
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
 
     private Follower follower;
@@ -36,13 +38,12 @@ public class Two_Tip_Solo extends LinearOpMode {
 
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(88, 130, 270);
-    private final Pose startshoottocornerintake = poseFactory.of(116, 126, 0);
-    private final Pose startshoottocornerintakeControl1 = poseFactory.of(100, 100, 0);
-    private final Pose cornerintaketoshoot2Start = poseFactory.of(116, 126, 0);
-    private final Pose cornerintaketoshoot2 = poseFactory.of(132, 126, 0);
-    private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(132, 126, 0);
+    private final Pose start = poseFactory.of(88, 133, 270);
+    private final Pose startshoottocornerintake = poseFactory.of(138, 120, 90);
+    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 79, 0); // control point 
+    private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(138, 125, 90);
     private final Pose cornerintaketoshoot2bridge = poseFactory.of(80, 120, 0);
+    private final Pose cornerintaketoshoot2bridgeControl1 = poseFactory.of(129, 102, 0);
     private final Pose bridge1toshoot2Start = poseFactory.of(80, 120, 90);
     private final Pose bridge1toshoot2 = poseFactory.of(80, 2, 90);
     private final Pose shoot2toflowerbridgeStart = poseFactory.of(80, 16, 90);
@@ -60,12 +61,12 @@ public class Two_Tip_Solo extends LinearOpMode {
     public Command autoRoutine() {
         return sequential(
             shooter.shoot(),
-            // Intake runs from the start of the curve out of the start pose until the corner sweep ends
+            // Intake runs from the start of the curve through the corner wait and the slow path to the bridge
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             follow(follower, startshoottocornerintake()),
-            follow(follower, cornerintaketoshoot2()),
-            instant(() -> shooter.setIntakePower(0)),
+            waitMs(CORNER_WAIT_SEC * 1000),
             follow(follower, cornerintaketoshoot2bridge()),
+            instant(() -> shooter.setIntakePower(0)),
             follow(follower, bridge1toshoot2()),
             shooter.shoot(),
             follow(follower, shoot2toflowerbridge()),
@@ -166,12 +167,9 @@ public class Two_Tip_Solo extends LinearOpMode {
         return Paths.curve(start, startshoottocornerintakeControl1, startshoottocornerintake).linear(start, startshoottocornerintake);
     }
 
-    public Path cornerintaketoshoot2() {
-        return Paths.line(cornerintaketoshoot2Start, cornerintaketoshoot2).linear(cornerintaketoshoot2Start, cornerintaketoshoot2);
-    }
-
     public Path cornerintaketoshoot2bridge() {
-        return Paths.line(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridge).linear(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridge);
+        return Paths.curve(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridgeControl1, cornerintaketoshoot2bridge).linear(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridge)
+                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
     }
 
     public Path bridge1toshoot2() {
