@@ -30,6 +30,7 @@ public class Two_Tip_Solo extends LinearOpMode {
     static final double INTAKE_POWER = 1;
     static final double CORNER_INTAKE_PATH_SPEED = 0.4; // fraction of max speed on the path leaving the corner
     static final double CORNER_WAIT_SEC = 0.5; // sit at the corner with the intake running before leaving
+    static final double CORNER_SWEEP_DISTANCE_IN = 8; // how far down the wall (in y) the corner sweep goes before coming back
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
 
     private Follower follower;
@@ -39,8 +40,10 @@ public class Two_Tip_Solo extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(88, 133, 270);
-    private final Pose startshoottocornerintake = poseFactory.of(138, 120, 90);
-    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 79, 0); // control point 
+        //good til here
+    private final Pose startshoottocornerintake = poseFactory.of(138, 125, 90);
+    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 79, 0); // control point
+    private final Pose cornersweepdown = poseFactory.of(138, 125, 90); // Second pass
     private final Pose cornerintaketoshoot2bridgeStart = poseFactory.of(138, 125, 90);
     private final Pose cornerintaketoshoot2bridge = poseFactory.of(80, 120, 0);
     private final Pose cornerintaketoshoot2bridgeControl1 = poseFactory.of(129, 102, 0);
@@ -65,6 +68,8 @@ public class Two_Tip_Solo extends LinearOpMode {
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             follow(follower, startshoottocornerintake()),
             waitMs(CORNER_WAIT_SEC * 1000),
+            follow(follower, cornersweepdown()),
+            follow(follower, cornersweepback()),
             follow(follower, cornerintaketoshoot2bridge()),
             instant(() -> shooter.setIntakePower(0)),
             follow(follower, bridge1toshoot2()),
@@ -165,6 +170,16 @@ public class Two_Tip_Solo extends LinearOpMode {
 
     public Path startshoottocornerintake() {
         return Paths.curve(start, startshoottocornerintakeControl1, startshoottocornerintake).linear(start, startshoottocornerintake);
+    }
+
+    public Path cornersweepdown() {
+        return Paths.line(startshoottocornerintake, cornersweepdown).linear(startshoottocornerintake, cornersweepdown)
+                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
+    }
+
+    public Path cornersweepback() {
+        return Paths.line(cornersweepdown, startshoottocornerintake).linear(cornersweepdown, startshoottocornerintake)
+                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
     }
 
     public Path cornerintaketoshoot2bridge() {

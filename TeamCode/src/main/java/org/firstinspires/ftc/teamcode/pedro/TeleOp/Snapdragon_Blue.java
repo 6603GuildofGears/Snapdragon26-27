@@ -56,17 +56,17 @@ public class Snapdragon_Blue extends LinearOpMode {
     static final double DRIVE_SCALE_BL = 1.0;
     static final double DRIVE_SCALE_FR = 0.927;
     static final double DRIVE_SCALE_BR = 0.929;
-    static final double SHOOTER_RPM = 2400.0;
+    static final double SHOOTER_RPM = 2425.0;
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
     // The flywheel runs closed loop here instead (gains from Flywheel_AutoTuner, in 12V-normalized power):
     // power = KS + KV * target + KP * error - KD * rpm slope + clamped integral
     static final boolean FLYWHEEL_ENCODER_INVERTED = true;
-    static final double FLYWHEEL_KS = 0.026683;
-    static final double FLYWHEEL_KV = 0.00023790;
-    static final double FLYWHEEL_KP = 0.0004537;
-    static final double FLYWHEEL_KD = 0.0000036;
-    static final double FLYWHEEL_KI = 0.0009073;
+    static final double FLYWHEEL_KS = 0.139521;
+    static final double FLYWHEEL_KV = 0.00020656;
+    static final double FLYWHEEL_KP = 0.0004974;
+    static final double FLYWHEEL_KD = 0.0000040;
+    static final double FLYWHEEL_KI = 0.0009947;
     static final double FLYWHEEL_FILTER_TAU_SEC = 0.04;   // low-pass on the noisy hub velocity
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;     // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
@@ -79,10 +79,10 @@ public class Snapdragon_Blue extends LinearOpMode {
     static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.5; // start anyway if the flywheel never reaches the ready rpm
 
     // Feed sequence: one continuous feed with no pauses
-    static final double FEED_INTAKE_POWER = 0.5;
+    static final double FEED_INTAKE_POWER = 0.6;
     static final double FEED_SEC = 3.0;
     static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
-    static final double FEED_BOOST_RPM = 200.0;      // extra target rpm while feeding, to offset the drop from fast feeding
+    static final double FEED_BOOST_RPM = 100.0;      // extra target rpm while feeding, to offset the drop from fast feeding
 
     // Reverse pulse on stick release to cancel momentum
     static final double BRAKE_PULSE_POWER = 0.05;

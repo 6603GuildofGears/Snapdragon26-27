@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
+@Disabled
 @TeleOp(name = "Flywheel AutoTuner (6603)", group = "Tuner")
 public class Flywheel_AutoTuner extends LinearOpMode {
 

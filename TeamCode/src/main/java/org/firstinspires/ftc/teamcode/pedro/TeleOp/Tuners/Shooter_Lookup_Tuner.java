@@ -44,15 +44,15 @@ public class Shooter_Lookup_Tuner extends LinearOpMode {
     //   ----  ----
     //   
 
-    static final double BASE_RPM = 2400.0;
+    static final double BASE_RPM = 2425.0;
     static final double RPM_STEP = 10.0;
     static final double MAX_RPM = 6000.0;
 
     // Same flywheel model as the match TeleOps: power = KS + KV * rpm + KP * error
     static final boolean FLYWHEEL_ENCODER_INVERTED = true;
-    static final double FLYWHEEL_KS = 0.026683;
-    static final double FLYWHEEL_KV = 0.00023790;
-    static final double FLYWHEEL_KP = 0.0004537;
+    static final double FLYWHEEL_KS = 0.139521;
+    static final double FLYWHEEL_KV = 0.00020656;
+    static final double FLYWHEEL_KP = 0.0004974;
 
     static final double BLOCKER_OPEN = 0.23;
     static final double BLOCKER_CLOSED = 0.204;
@@ -60,10 +60,10 @@ public class Shooter_Lookup_Tuner extends LinearOpMode {
     static final double READY_MARGIN_RPM = 100.0;  // ready once at target, up to this far above it
     static final double SPINUP_TIMEOUT_SEC = 2.5;  // feed anyway if the flywheel never gets there
 
-    static final double FEED_INTAKE_POWER = 0.5;
+    static final double FEED_INTAKE_POWER = 0.6;
     static final double FEED_SEC = 3.0;
     static final double FEED_BOOST_DELAY_SEC = 0.25;
-    static final double FEED_BOOST_RPM = 200.0;    // extra target while feeding, as in the match TeleOps
+    static final double FEED_BOOST_RPM = 100.0;    // extra target while feeding, as in the match TeleOps
 
     private enum State { IDLE, SPINNING_UP, OPENING_BLOCKER, FEEDING }
 
