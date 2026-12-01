@@ -35,7 +35,8 @@ public class Snapdragon_Red extends LinearOpMode {
     static final int    LIMELIGHT_PIPELINE = 0;   // pipeline set up for AprilTags
     static final double AIM_GAIN           = 0.02; // turn power per degree of error
     static final double AIM_MAX_TURN       = 0.5;
-    static final double AIM_DEADBAND       = 1.0;  // degrees
+    static final double AIM_DEADBAND       = 3.0;  // degrees; the robot stops turning inside this
+    static final double SHOOT_AIM_TOLERANCE_DEG = 7.0; // the shot only starts once the goal is within this many degrees
     static final double LOST_TIMEOUT_SEC   = 1.0;  // then switch to the most centered CELL
     static final double OVERRIDE_DEADBAND  = 0.1;  // right stick past this = driver override
 
@@ -163,6 +164,7 @@ public class Snapdragon_Red extends LinearOpMode {
         if (isStopRequested()) return;
 
         boolean aimOn = false;
+        boolean aimedForShot = true; // false while aim-lock is on but the goal is not yet within SHOOT_AIM_TOLERANCE_DEG
         boolean aWasPressed = false;
         boolean bWasPressed = false;
         boolean rbWasPressed = false;
@@ -230,6 +232,7 @@ public class Snapdragon_Red extends LinearOpMode {
             aWasPressed = aPressed;
 
             String aimStatus = cameraReady ? "OFF (press A)" : "no Limelight";
+            aimedForShot = true; // nothing to wait for unless aim-lock is engaged and can't see the goal
             if (aimOn) {
                 if (Math.abs(gamepad1.right_stick_x) > OVERRIDE_DEADBAND) {
                     // Driver override; re-lock on whatever is closest to the crosshair after release
@@ -243,16 +246,19 @@ public class Snapdragon_Red extends LinearOpMode {
                     int cell = findTarget(limelight.getLatestResult());
                     if (cell >= 0) {
                         lockedCell = cell;
+                        aimedForShot = Math.abs(targetTx) < SHOOT_AIM_TOLERANCE_DEG;
                         lostTimer.reset();
-                        double correction = Math.abs(targetTx) < AIM_DEADBAND ? 0
+                        double correction = shooterState == ShooterState.FEEDING || Math.abs(targetTx) < AIM_DEADBAND ? 0
                                 : Range.clip(targetTx * AIM_GAIN, -AIM_MAX_TURN, AIM_MAX_TURN);
                         rx = strafeTurn + correction;
                         aimStatus = String.format("LOCKED cell %d (%.1f deg off, %d/4 tags, %.0f in)",
                                 lockedCell, targetTx, targetTagCount, targetDistance);
                     } else if (lockedCell >= 0 && lostTimer.seconds() < LOST_TIMEOUT_SEC) {
                         rx = strafeTurn;
+                        aimedForShot = false;
                         aimStatus = "LOCKED (tags blinked out)";
                     } else {
+                        aimedForShot = false;
                         aimStatus = "SEARCHING";
                     }
                 }
@@ -337,7 +343,7 @@ public class Snapdragon_Red extends LinearOpMode {
             filteredRpm += (dt / (FLYWHEEL_FILTER_TAU_SEC + dt)) * (rawRpm - filteredRpm);
             double rpmSlope = (filteredRpm - previousRpm) / dt;
             double flywheelRpm = filteredRpm;
-            if (shooterState == ShooterState.SPINNING_UP
+            if (shooterState == ShooterState.SPINNING_UP && aimedForShot
                     && ((flywheelRpm >= shooterRpm && flywheelRpm <= shooterRpm + SHOOTER_READY_MARGIN_RPM)
                         || blockerTimer.seconds() >= SHOOTER_SPINUP_TIMEOUT_SEC)) {
                 shooterState = ShooterState.OPENING_BLOCKER;
@@ -417,7 +423,7 @@ public class Snapdragon_Red extends LinearOpMode {
             telemetry.addData("FR Power", "%.2f", frontRightPower);
             telemetry.addData("BR Power", "%.2f", backRightPower);
             // telemetry.addData("Intake Power", "%.2f", intake.getPower());
-            telemetry.addData("Shooter", shooterState);
+            telemetry.addData("Shooter", shooterState == ShooterState.SPINNING_UP && !aimedForShot ? "SPINNING_UP (waiting to aim)" : shooterState);
             telemetry.addData("Flywheel RPM", "%.0f (target %.0f, ready %.0f to %.0f)", flywheelRpm, shooterRpm, shooterRpm, shooterRpm + SHOOTER_READY_MARGIN_RPM);
             telemetry.addData("Flywheel raw", "%.0f ticks/s | power %.2f", flywheelRpm * TICKS_PER_REV / 60.0, flywheel.getPower());
             telemetry.addData("Flower bar", flowerBarUp ? "UP" : "DOWN");

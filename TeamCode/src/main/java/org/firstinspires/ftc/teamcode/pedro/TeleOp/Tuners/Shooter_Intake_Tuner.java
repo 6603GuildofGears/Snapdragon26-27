@@ -64,6 +64,7 @@ public class Shooter_Intake_Tuner extends LinearOpMode {
 
     private enum ShooterState { OFF, SPINNING_UP, OPENING_BLOCKER, FEEDING }
 
+    @Disabled
     @Override
     public void runOpMode() throws InterruptedException {
         DcMotorEx flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
