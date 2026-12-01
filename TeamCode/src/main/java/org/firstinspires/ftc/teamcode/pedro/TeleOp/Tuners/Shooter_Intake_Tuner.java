@@ -24,7 +24,7 @@ import com.qualcomm.robotcore.util.Range;
  *   X                   = intake on/off at the feed intake power (toggle, not while shooting)
  *   A                   = blocker open/closed (toggle, not while shooting)
  */
-
+@Disabled
 @TeleOp(name = "Shooter Intake Tuner", group = "Tuning")
 public class Shooter_Intake_Tuner extends LinearOpMode {
 
@@ -64,7 +64,6 @@ public class Shooter_Intake_Tuner extends LinearOpMode {
 
     private enum ShooterState { OFF, SPINNING_UP, OPENING_BLOCKER, FEEDING }
 
-    @Disabled
     @Override
     public void runOpMode() throws InterruptedException {
         DcMotorEx flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
