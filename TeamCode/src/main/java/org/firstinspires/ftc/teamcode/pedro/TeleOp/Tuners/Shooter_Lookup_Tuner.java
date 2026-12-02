@@ -44,7 +44,7 @@ public class Shooter_Lookup_Tuner extends LinearOpMode {
     //   ----  ----
     //   
 
-    static final double BASE_RPM = 2425.0;
+    static final double BASE_RPM = 2450.0;
     static final double RPM_STEP = 10.0;
     static final double MAX_RPM = 6000.0;
 
@@ -60,7 +60,7 @@ public class Shooter_Lookup_Tuner extends LinearOpMode {
     static final double READY_MARGIN_RPM = 100.0;  // ready once at target, up to this far above it
     static final double SPINUP_TIMEOUT_SEC = 2.5;  // feed anyway if the flywheel never gets there
 
-    static final double FEED_INTAKE_POWER = 0.6;
+    static final double FEED_INTAKE_POWER = 0.875;
     static final double FEED_SEC = 3.0;
     static final double FEED_BOOST_DELAY_SEC = 0.25;
     static final double FEED_BOOST_RPM = 100.0;    // extra target while feeding, as in the match TeleOps
@@ -80,7 +80,7 @@ public class Shooter_Lookup_Tuner extends LinearOpMode {
         flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         intake.setDirection(DcMotor.Direction.FORWARD);
-        intake.setMode(DcMotor.RunMode.RUN_USING_ENCODER); // same as the All-In-One, so 0.5 feeds at the same speed
+        intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); // same as the All-In-One, so 0.5 feeds at the same speed
         blocker.setDirection(Servo.Direction.REVERSE);
         blocker.setPosition(BLOCKER_CLOSED);
 

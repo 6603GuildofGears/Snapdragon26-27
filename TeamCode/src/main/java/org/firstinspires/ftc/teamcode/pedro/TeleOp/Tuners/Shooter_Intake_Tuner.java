@@ -42,11 +42,11 @@ public class Shooter_Intake_Tuner extends LinearOpMode {
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;          // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
 
-    static final double START_RPM = 2425.0;
+    static final double START_RPM = 2450.0;
     static final double RPM_STEP = 25.0;
     static final double MAX_RPM = 6000.0;
 
-    static final double START_INTAKE_POWER = 0.6;
+    static final double START_INTAKE_POWER = 0.875;
     static final double INTAKE_STEP = 0.05;
 
     static final double BLOCKER_OPEN = 0.23;
@@ -75,7 +75,7 @@ public class Shooter_Intake_Tuner extends LinearOpMode {
         flywheel.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         intake.setDirection(DcMotor.Direction.FORWARD);
-        intake.setMode(DcMotor.RunMode.RUN_USING_ENCODER); // same as the TeleOps, so the feed power matches
+        intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER); // same as the TeleOps, so the feed power matches
         blocker.setDirection(Servo.Direction.REVERSE);
 
         double targetRpm = START_RPM;
