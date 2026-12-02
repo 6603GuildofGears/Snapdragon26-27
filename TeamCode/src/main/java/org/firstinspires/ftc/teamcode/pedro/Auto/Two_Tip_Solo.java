@@ -32,7 +32,7 @@ public class Two_Tip_Solo extends LinearOpMode {
     static final double INTAKE_POWER = 1;
     static final double CORNER_WAIT_SEC = 0.25; // sit at the corner with the intake running before leaving
     static final double SWEEP_DISTANCE_IN = 8; // how far down the wall (in y) the corner sweep goes before coming back
-    static final double FLOWER_WAIT_SEC = 2; // sit at the flower with the intake running
+    static final double FLOWER_WAIT_SEC = 1; // sit at the flower with the intake running
     static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
     static final double STALL_MOVE_TOLERANCE_IN = 2; // movement smaller than this counts as not moving
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
@@ -64,12 +64,12 @@ public class Two_Tip_Solo extends LinearOpMode {
     private final Pose bridge2toflower = poseFactory.of(96, 10, 270);
     private final Pose bridge2toflowerControl1 = poseFactory.of(98, 28, 0);
 
-    private final Pose flowertoshoot2birdgeStart = poseFactory.of(92, 12, 270);
+    private final Pose flowertoshoot2birdgeStart = poseFactory.of(94, 12, 270);
     private final Pose flowertoshoot2birdge = poseFactory.of(82, 28, 90);
     private final Pose flowertoshoot2birdgeControl1 = poseFactory.of(92, 28, 0);
 
     private final Pose bridgetoshoot2afterflower = poseFactory.of(82, 2, 90);
-    private final Pose thirdshottopark = poseFactory.of(128, 38, 90);
+    private final Pose thirdshottopark = poseFactory.of(128, 40, 90);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 32, 0);
 
     // Autonomous routine
@@ -93,9 +93,9 @@ public class Two_Tip_Solo extends LinearOpMode {
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             followOrSkip(bridge2toflower()),
             waitMs(FLOWER_WAIT_SEC * 1000),
-            instant(() -> shooter.setIntakePower(0)),
-            instant(() -> shooter.setFlowerBar(false)),
             followOrSkip(flowertoshoot2birdge()),
+            instant(() -> shooter.setFlowerBar(false)),
+            instant(() -> shooter.setIntakePower(0)),
             instant(shooter::spinUp),
             followOrSkip(bridgetoshoot2afterflower()),
             shooter.shoot(),
