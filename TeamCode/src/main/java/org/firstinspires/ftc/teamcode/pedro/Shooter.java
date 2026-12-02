@@ -20,6 +20,7 @@ import com.qualcomm.robotcore.util.Range;
 public class Shooter {
     static final double TICKS_PER_REV = 28.0;
     static final double SHOOTER_RPM = 2450.0;
+    static final double SPINUP_EXTRA_RPM = 50.0; // extra target rpm while pre-spinning on the way to the shoot pose
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
     // The flywheel runs closed loop here instead (gains from Flywheel_AutoTuner, in 12V-normalized power):
@@ -34,7 +35,7 @@ public class Shooter {
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;          // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
     static final double SHOOTER_READY_MARGIN_RPM = 100.0; // feed starts once the rpm is at target, up to this far above it (never below)
-    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.5; // start anyway if the flywheel never reaches the ready rpm
+    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2; // start anyway if the flywheel never reaches the ready rpm
     static final double SHOOTER_AUTO_OFF_SEC = 15.0;
 
     static final double BLOCKER_OPEN = 0.23;
@@ -46,10 +47,10 @@ public class Shooter {
     static final double FLOWER_BAR_UP = 0.125;
 
     // Feed: one continuous feed with no pauses
-    static final double FEED_INTAKE_POWER = 0.6;
-    static final double FEED_SEC = 2.0;
+    static final double FEED_INTAKE_POWER = 0.5;
+    static final double FEED_SEC = 1;
     static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
-    static final double FEED_BOOST_RPM = 100.0;      // extra target rpm while feeding, to offset the drop from fast feeding
+    static final double FEED_BOOST_RPM = 125.0;      // extra target rpm while feeding, to offset the drop from fast feeding
 
     private final DcMotorEx flywheel;
     private final DcMotor intake;
@@ -62,6 +63,7 @@ public class Shooter {
     private boolean active;   // flywheel loop only drives the motor during a shot
     private boolean feeding;
     private boolean preSpinning; // flywheel loop is driven from update() before shoot() takes over
+    private double rpmOffset;    // added to SHOOTER_RPM for the next shots, e.g. -50 for a closer pose
     private double filteredRpm;
     private double integral;
 
@@ -142,6 +144,16 @@ public class Shooter {
         blocker.setPosition(BLOCKER_CLOSED);
     }
 
+    /** Shifts the shot rpm target (and ready check) from SHOOTER_RPM until changed again. */
+    public void setRpmOffset(double offset) {
+        rpmOffset = offset;
+    }
+
+    /** Filtered flywheel rpm, kept current by update() and the shot loop. */
+    public double getRpm() {
+        return filteredRpm;
+    }
+
     private double readRpm() {
         return flywheel.getVelocity() * (FLYWHEEL_ENCODER_INVERTED ? -1 : 1) * 60.0 / TICKS_PER_REV;
     }
@@ -173,7 +185,7 @@ public class Shooter {
 
         // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
         double boost = feeding && feedTimer.seconds() >= FEED_BOOST_DELAY_SEC ? FEED_BOOST_RPM : 0.0;
-        double targetRpm = SHOOTER_RPM + boost;
+        double targetRpm = SHOOTER_RPM + rpmOffset + boost + (preSpinning ? SPINUP_EXTRA_RPM : 0.0);
         double error = targetRpm - filteredRpm;
         if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {
             integral = Range.clip(integral + FLYWHEEL_KI * error * dt,
@@ -196,7 +208,7 @@ public class Shooter {
     }
 
     private boolean atSpeed() {
-        return filteredRpm >= SHOOTER_RPM
-                && filteredRpm <= SHOOTER_RPM + SHOOTER_READY_MARGIN_RPM;
+        return filteredRpm >= SHOOTER_RPM + rpmOffset
+                && filteredRpm <= SHOOTER_RPM + rpmOffset + SHOOTER_READY_MARGIN_RPM;
     }
 }

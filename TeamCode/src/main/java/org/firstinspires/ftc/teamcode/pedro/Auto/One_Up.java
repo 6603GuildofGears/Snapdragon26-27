@@ -20,7 +20,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 
-@Autonomous(name = "One Up", group = "Autonomous")
+@Autonomous(name = "Wait then shoot, far side 0.5 tip", group = "One Tip")
 public class One_Up extends LinearOpMode {
 
     private Follower follower;

@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.Shooter;
 
-@Autonomous(name = "Down_One", group = "Autonomous")
+@Autonomous(name = "Single Tip, Then Park", group = "One Tip")
 public class Down_One extends LinearOpMode {
     static final double SHOOT_DELAY_SEC = 10.0;
 

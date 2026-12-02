@@ -1,9 +1,10 @@
-package org.firstinspires.ftc.teamcode.pedro.TeleOp.Auto;
+package org.firstinspires.ftc.teamcode.pedro.Auto;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 import com.pedropathing.api.Paths;
 import com.pedropathing.api.PoseFactory;
@@ -18,6 +19,7 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.Shooter;
 
+@Disabled
 @Autonomous(name = " Intake Auto", group = "Autonomous")
 public class IntakeAuto extends LinearOpMode {
     static final double INTAKE_POWER = 1;
