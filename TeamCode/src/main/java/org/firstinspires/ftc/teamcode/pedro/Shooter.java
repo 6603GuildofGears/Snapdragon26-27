@@ -34,7 +34,7 @@ public class Shooter {
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;          // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
     static final double SHOOTER_READY_MARGIN_RPM = 100.0; // feed starts once the rpm is at target, up to this far above it (never below)
-    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.0; // start anyway if the flywheel never reaches the ready rpm
+    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.5; // start anyway if the flywheel never reaches the ready rpm
     static final double SHOOTER_AUTO_OFF_SEC = 15.0;
 
     static final double BLOCKER_OPEN = 0.23;
