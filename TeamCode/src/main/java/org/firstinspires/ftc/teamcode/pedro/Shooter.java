@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
 /** Flywheel + blocker + intake, with the same shoot sequence the TeleOps use. */
 public class Shooter {
     static final double TICKS_PER_REV = 28.0;
-    static final double SHOOTER_RPM = 2425.0;
+    static final double SHOOTER_RPM = 2450.0;
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
     // The flywheel runs closed loop here instead (gains from Flywheel_AutoTuner, in 12V-normalized power):
@@ -47,7 +47,7 @@ public class Shooter {
 
     // Feed: one continuous feed with no pauses
     static final double FEED_INTAKE_POWER = 0.6;
-    static final double FEED_SEC = 3.0;
+    static final double FEED_SEC = 2.0;
     static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
     static final double FEED_BOOST_RPM = 100.0;      // extra target rpm while feeding, to offset the drop from fast feeding
 
@@ -61,6 +61,7 @@ public class Shooter {
     private final ElapsedTime feedTimer = new ElapsedTime();
     private boolean active;   // flywheel loop only drives the motor during a shot
     private boolean feeding;
+    private boolean preSpinning; // flywheel loop is driven from update() before shoot() takes over
     private double filteredRpm;
     private double integral;
 
@@ -104,6 +105,15 @@ public class Shooter {
                 instant(this::stop));
     }
 
+    /** Starts the flywheel closed loop early (e.g. while driving to the shoot spot) so shoot() finds it already at speed. */
+    public void spinUp() {
+        if (active) return;
+        integral = 0;
+        feeding = false;
+        preSpinning = true;
+        active = true;
+    }
+
     /** Runs the intake directly, e.g. 1.0 for full-power intaking. */
     public void setIntakePower(double power) {
         intake.setPower(power);
@@ -111,7 +121,10 @@ public class Shooter {
 
     /** Keeps the RPM filter in sync while idle, like the all-in-one OpMode loop. */
     public void update() {
-        if (active) return;
+        if (active) {
+            if (preSpinning) controlFlywheel();
+            return;
+        }
 
         double dt = loopDeltaSeconds();
         filteredRpm += (dt / (FLYWHEEL_FILTER_TAU_SEC + dt)) * (readRpm() - filteredRpm);
@@ -121,6 +134,7 @@ public class Shooter {
     /** Turns everything off and closes the blocker. Also call this when the OpMode ends. */
     public void stop() {
         active = false;
+        preSpinning = false;
         feeding = false;
         integral = 0;
         flywheel.setPower(0);
@@ -133,7 +147,9 @@ public class Shooter {
     }
 
     private void beginShot() {
-        integral = 0;
+        // Keep the integral and filter from a pre-spin so the flywheel doesn't hiccup
+        if (!preSpinning) integral = 0;
+        preSpinning = false;
         feeding = false;
         intake.setPower(0);
         active = true;

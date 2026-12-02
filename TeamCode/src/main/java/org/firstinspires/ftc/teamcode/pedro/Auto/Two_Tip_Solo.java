@@ -30,13 +30,10 @@ import org.firstinspires.ftc.teamcode.pedro.Shooter;
 @Autonomous(name = "Two_Tip_Solo", group = "Autonomous")
 public class Two_Tip_Solo extends LinearOpMode {
     static final double INTAKE_POWER = 1;
-    static final double CORNER_INTAKE_PATH_SPEED = 0.75; // fraction of max speed on the path leaving the corner
-    static final double CORNER_WAIT_SEC = 0.5; // sit at the corner with the intake running before leaving
+    static final double CORNER_WAIT_SEC = 0.25; // sit at the corner with the intake running before leaving
     static final double SWEEP_DISTANCE_IN = 8; // how far down the wall (in y) the corner sweep goes before coming back
-    static final double FLOWER_PATH_SPEED = 0.4; // fraction of max speed on the flower paths
     static final double FLOWER_WAIT_SEC = 2; // sit at the flower with the intake running
-    static final double FLOWER_SWEEP_DISTANCE_IN = 2; // how far the flower sweep jerks to the side (in x)
-    static final double STALL_TIMEOUT_SEC = 2; // no movement for this long mid-path = skip to the next path
+    static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
     static final double STALL_MOVE_TOLERANCE_IN = 2; // movement smaller than this counts as not moving
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
 
@@ -59,22 +56,20 @@ public class Two_Tip_Solo extends LinearOpMode {
     private final Pose cornerintaketoshoot2bridgeControl1 = poseFactory.of(129, 102, 0);
     private final Pose bridge1toshoot2Start = poseFactory.of(82, 120, 90);
     private final Pose bridge1toshoot2 = poseFactory.of(82, 2, 90);
-    //volley 2 fired
+    //volley 2 fired, begin moving to flower
     private final Pose shoot2toflowerbridgeStart = poseFactory.of(82, 16, 90);
     private final Pose shoot2toflowerbridge = poseFactory.of(82, 28, 270);
     // Flower bar comes down at the start of the path above
-    // Flower intake runs at FLOWER_PATH_SPEED and pauses FLOWER_WAIT_SEC at the flower
-    private final Pose bridge2toflower = poseFactory.of(96, 14, 270);
+    // Flower intake pauses FLOWER_WAIT_SEC at the flower
+    private final Pose bridge2toflower = poseFactory.of(96, 10, 270);
     private final Pose bridge2toflowerControl1 = poseFactory.of(98, 28, 0);
-    // Flower sweep jerks sideways in x (one direction only), then returns to the next path's start
-    private final Pose flowersweep = poseFactory.of(96 + FLOWER_SWEEP_DISTANCE_IN, 14, 270);
 
     private final Pose flowertoshoot2birdgeStart = poseFactory.of(92, 12, 270);
     private final Pose flowertoshoot2birdge = poseFactory.of(82, 28, 90);
     private final Pose flowertoshoot2birdgeControl1 = poseFactory.of(92, 28, 0);
 
     private final Pose bridgetoshoot2afterflower = poseFactory.of(82, 2, 90);
-    private final Pose thirdshottopark = poseFactory.of(128, 32, 90);
+    private final Pose thirdshottopark = poseFactory.of(128, 38, 90);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 32, 0);
 
     // Autonomous routine
@@ -89,19 +84,19 @@ public class Two_Tip_Solo extends LinearOpMode {
             followOrSkip(cornersweepback()),
             followOrSkip(cornerintaketoshoot2bridge()),
             instant(() -> shooter.setIntakePower(0)),
+            instant(shooter::spinUp),
             followOrSkip(bridge1toshoot2()),
             shooter.shoot(),
             instant(() -> shooter.setFlowerBar(true)),
             followOrSkip(shoot2toflowerbridge()),
-            // Intake runs from the start of the curve into the flower, then sweeps and returns to the next path's start
+            // Intake runs from the start of the curve into the flower
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             followOrSkip(bridge2toflower()),
             waitMs(FLOWER_WAIT_SEC * 1000),
-            followOrSkip(flowersweepout()),
-            followOrSkip(flowersweepback()),
             instant(() -> shooter.setIntakePower(0)),
             instant(() -> shooter.setFlowerBar(false)),
             followOrSkip(flowertoshoot2birdge()),
+            instant(shooter::spinUp),
             followOrSkip(bridgetoshoot2afterflower()),
             shooter.shoot(),
             followOrSkip(thirdshottopark())
@@ -216,18 +211,15 @@ public class Two_Tip_Solo extends LinearOpMode {
     }
 
     public Path cornersweepdown() {
-        return Paths.line(startshoottocornerintake, cornersweepdown).linear(startshoottocornerintake, cornersweepdown)
-                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
+        return Paths.line(startshoottocornerintake, cornersweepdown).linear(startshoottocornerintake, cornersweepdown);
     }
 
     public Path cornersweepback() {
-        return Paths.line(cornersweepdown, cornerintaketoshoot2bridgeStart).linear(cornersweepdown, cornerintaketoshoot2bridgeStart)
-                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
+        return Paths.line(cornersweepdown, cornerintaketoshoot2bridgeStart).linear(cornersweepdown, cornerintaketoshoot2bridgeStart);
     }
 
     public Path cornerintaketoshoot2bridge() {
-        return Paths.curve(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridgeControl1, cornerintaketoshoot2bridge).linear(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridge)
-                .with(Constants.foresightConfig.maxPathSpeed.at(CORNER_INTAKE_PATH_SPEED));
+        return Paths.curve(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridgeControl1, cornerintaketoshoot2bridge).linear(cornerintaketoshoot2bridgeStart, cornerintaketoshoot2bridge);
     }
 
     public Path bridge1toshoot2() {
@@ -239,18 +231,7 @@ public class Two_Tip_Solo extends LinearOpMode {
     }
 
     public Path bridge2toflower() {
-        return Paths.curve(shoot2toflowerbridge, bridge2toflowerControl1, bridge2toflower).constant(bridge2toflower)
-                .with(Constants.foresightConfig.maxPathSpeed.at(FLOWER_PATH_SPEED));
-    }
-
-    public Path flowersweepout() {
-        return Paths.line(bridge2toflower, flowersweep).constant(flowersweep)
-                .with(Constants.foresightConfig.maxPathSpeed.at(FLOWER_PATH_SPEED));
-    }
-
-    public Path flowersweepback() {
-        return Paths.line(flowersweep, flowertoshoot2birdgeStart).constant(flowertoshoot2birdgeStart)
-                .with(Constants.foresightConfig.maxPathSpeed.at(FLOWER_PATH_SPEED));
+        return Paths.curve(shoot2toflowerbridge, bridge2toflowerControl1, bridge2toflower).constant(bridge2toflower);
     }
 
     public Path flowertoshoot2birdge() {
