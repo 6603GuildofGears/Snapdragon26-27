@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
 /** Flywheel + blocker + intake, with the same shoot sequence the TeleOps use. */
 public class Shooter {
     static final double TICKS_PER_REV = 28.0;
-    static final double SHOOTER_RPM = 2450.0;
+    static final double SHOOTER_RPM = 2475.0;
     static final double SPINUP_EXTRA_RPM = 50.0; // extra target rpm while pre-spinning on the way to the shoot pose
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
@@ -33,12 +33,12 @@ public class Shooter {
     static final double FLYWHEEL_KI = 0.0009947;
     static final double FLYWHEEL_FILTER_TAU_SEC = 0.04;        // low-pass on the noisy hub velocity
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;          // integral term power cap
-    static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
+    static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 112.5; // only integrate this close to target
     static final double SHOOTER_READY_MARGIN_RPM = 100.0; // feed starts once the rpm is at target, up to this far above it (never below)
     static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2; // start anyway if the flywheel never reaches the ready rpm
     static final double SHOOTER_AUTO_OFF_SEC = 15.0;
 
-    static final double BLOCKER_OPEN = 0.23;
+    static final double BLOCKER_OPEN = 0.24;
     static final double BLOCKER_CLOSED = 0.204;
     static final double BLOCKER_OPEN_WAIT_SEC = 0.25;
 
@@ -49,8 +49,9 @@ public class Shooter {
     // Feed: one continuous feed with no pauses
     static final double FEED_INTAKE_POWER = 0.5;
     static final double FEED_SEC = 1;
-    static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
-    static final double FEED_BOOST_RPM = 125.0;      // extra target rpm while feeding, to offset the drop from fast feeding
+    static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before each boost step kicks in
+    static final double FEED_BOOST_RPM = 125.0;      // extra target rpm per boost step, to offset the drop from fast feeding
+    static final int FEED_BOOST_STEPS = 2;           // boost steps stack: +125 at 0.25 s, +250 at 0.5 s
 
     private final DcMotorEx flywheel;
     private final DcMotor intake;
@@ -184,7 +185,9 @@ public class Shooter {
         double rpmSlope = (filteredRpm - previousRpm) / dt;
 
         // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
-        double boost = feeding && feedTimer.seconds() >= FEED_BOOST_DELAY_SEC ? FEED_BOOST_RPM : 0.0;
+        // Feeding adds FEED_BOOST_RPM every FEED_BOOST_DELAY_SEC, up to FEED_BOOST_STEPS times (0, +125, +250 rpm)
+        int boostSteps = feeding ? Math.min((int) (feedTimer.seconds() / FEED_BOOST_DELAY_SEC), FEED_BOOST_STEPS) : 0;
+        double boost = boostSteps * FEED_BOOST_RPM;
         double targetRpm = SHOOTER_RPM + rpmOffset + boost + (preSpinning ? SPINUP_EXTRA_RPM : 0.0);
         double error = targetRpm - filteredRpm;
         if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {

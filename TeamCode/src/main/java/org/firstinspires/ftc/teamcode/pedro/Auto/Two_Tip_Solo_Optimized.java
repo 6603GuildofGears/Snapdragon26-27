@@ -47,7 +47,6 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
     private final Pose start = poseFactory.of(88, 133, 270);
-        //good til here
     private final Pose startshoottocornerintake = poseFactory.of(138, 125, 90);
     private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 79, 0); // control point
     private final Pose cornersweepdown = poseFactory.of(130, 125 - SWEEP_DISTANCE_IN, 90);
@@ -66,7 +65,15 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     private final Pose flowerminisweep = poseFactory.of(96, 10 + SWEEP_DISTANCE_IN / 2, 270);
 
     //3rd shot pose
-    private final Pose shoot3 = poseFactory.of(100, 12, 107.5);
+    private final Pose shoot3 = poseFactory.of(100, 10, 107.5);
+
+    //Intaking from flower #2, after shot 3. Shot 4 is fired from the same pose as shot 3
+    private final Pose flower2intakebridge = poseFactory.of(120, 90, 0);
+    private final Pose shoot3toflower2bridgeControl1 = poseFactory.of(120, 24, 0); // control point
+    private final Pose flower2intake = poseFactory.of(132, 90, 0);
+    // Mini sweep in the x direction: intake pose minus half the sweep distance, then back in
+    private final Pose flower2minisweep = poseFactory.of(132 - SWEEP_DISTANCE_IN / 2, 124, 0);
+
     private final Pose thirdshottopark = poseFactory.of(128, 40, 90);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 16, 0);
 
@@ -98,8 +105,23 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             instant(shooter::spinUp),
             followOrSkip(flowertoshoot3()),
             instant(() -> shooter.setFlowerBar(false)),
-            waitMs(500),
             instant(() -> shooter.setIntakePower(0)),
+            waitMs(500),
+            shooter.shoot(),
+            // Flower 2 (same sequence as flower 1, different coordinates): bridge, intake, mini sweep in x, then shot 4
+            instant(() -> shooter.setFlowerBar(true)),
+            followOrSkip(shoot3toflower2bridge()),
+            instant(() -> shooter.setIntakePower(INTAKE_POWER)),
+            followOrSkip(flower2bridgetointake()),
+            waitMs(FLOWER_WAIT_SEC * 1000),
+            followOrSkip(flower2minisweepout()),
+            followOrSkip(flower2minisweepin()),
+            instant(() -> shooter.setRpmOffset(SHOOT2_RPM_OFFSET)),
+            instant(shooter::spinUp),
+            followOrSkip(flower2toshoot4()),
+            instant(() -> shooter.setFlowerBar(false)),
+            instant(() -> shooter.setIntakePower(0)),
+            waitMs(500),
             shooter.shoot(),
             followOrSkip(thirdshottopark())
         );
@@ -239,6 +261,26 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
 
     public Path flowertoshoot3() {
         return Paths.line(shoot2toflower, shoot3).linear(shoot2toflower, shoot3);
+    }
+
+    public Path shoot3toflower2bridge() {
+        return Paths.curve(shoot3, shoot3toflower2bridgeControl1, flower2intakebridge).linear(shoot3, flower2intakebridge);
+    }
+
+    public Path flower2bridgetointake() {
+        return Paths.line(flower2intakebridge, flower2intake).constant(flower2intake);
+    }
+
+    public Path flower2minisweepout() {
+        return Paths.line(flower2intake, flower2minisweep).constant(flower2minisweep);
+    }
+
+    public Path flower2minisweepin() {
+        return Paths.line(flower2minisweep, flower2intake).constant(flower2intake);
+    }
+
+    public Path flower2toshoot4() {
+        return Paths.line(flower2intake, shoot3).linear(flower2intake, shoot3);
     }
 
     public Path thirdshottopark() {
