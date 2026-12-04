@@ -51,12 +51,12 @@ public class Shooter {
     static final double FEED_SEC = 1;
     // Feed boost offsets the rpm drop from fast feeding. Each set adds its RPM every DELAY_SEC for STEPS steps;
     // the secondary set starts once the primary set has finished.
-    static final double PRIMARY_BOOST_RPM = 60.0;
-    static final double PRIMARY_BOOST_DELAY_SEC = 0.125;
-    static final int PRIMARY_BOOST_STEPS = 2;
-    static final double SECONDARY_BOOST_RPM = 40.0;
+    static final double PRIMARY_BOOST_RPM = 50.0;
+    static final double PRIMARY_BOOST_DELAY_SEC = 0.25;
+    static final int PRIMARY_BOOST_STEPS = 1;
+    static final double SECONDARY_BOOST_RPM = 50.0;
     static final double SECONDARY_BOOST_DELAY_SEC = 0.125;
-    static final int SECONDARY_BOOST_STEPS = 12;
+    static final int SECONDARY_BOOST_STEPS = 1;
 
     private final DcMotorEx flywheel;
     private final DcMotor intake;
