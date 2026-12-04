@@ -84,6 +84,10 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     static final double DRIVE_SCALE_FR = 0.927;
     static final double DRIVE_SCALE_BR = 0.929;
     static final double SHOOTER_RPM = 2425.0;
+    // Distance to the tag picks the shot rpm: closer than LOW = rpm down, farther than HIGH = rpm up, in between = base
+    static final double SHOT_DISTANCE_LOW_IN = 49.0;
+    static final double SHOT_DISTANCE_HIGH_IN = 63.0;
+    static final double SHOT_DISTANCE_RPM_ADJUST = 50.0;
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
     // The flywheel runs closed loop here instead (gains from Flywheel_AutoTuner, in 12V-normalized power):
@@ -234,6 +238,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
         double filteredRpm = 0.0;
         double flywheelIntegral = 0.0;
         double shooterRpm = SHOOTER_RPM;
+        double distanceRpmAdjust = 0.0;
         boolean rpmUpWasPressed = false;
         boolean rpmDownWasPressed = false;
         ElapsedTime shooterTimer = new ElapsedTime();
@@ -414,6 +419,13 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
             rpmDownWasPressed = rpmDown;
             shooterRpm = Range.clip(shooterRpm, 0, 6000.0);
 
+            // Distance adjustment is picked before the shot and held while the shot runs
+            if (shooterState == ShooterState.OFF || shooterState == ShooterState.SPINNING_UP) {
+                distanceRpmAdjust = targetDistance < SHOT_DISTANCE_LOW_IN ? -SHOT_DISTANCE_RPM_ADJUST
+                        : targetDistance > SHOT_DISTANCE_HIGH_IN ? SHOT_DISTANCE_RPM_ADJUST : 0.0;
+            }
+            double shotRpm = shooterRpm + distanceRpmAdjust;
+
             // Shooter sequence: right bumper click starts it, click again stops it
             boolean rbPressed = gamepad1.right_bumper;
             if (rbPressed && !rbWasPressed) {
@@ -445,7 +457,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
             double rpmSlope = (filteredRpm - previousRpm) / dt;
             double flywheelRpm = filteredRpm;
             if (shooterState == ShooterState.SPINNING_UP
-                    && ((flywheelRpm >= shooterRpm && flywheelRpm <= shooterRpm + SHOOTER_READY_MARGIN_RPM)
+                    && ((flywheelRpm >= shotRpm && flywheelRpm <= shotRpm + SHOOTER_READY_MARGIN_RPM)
                         || blockerTimer.seconds() >= SHOOTER_SPINUP_TIMEOUT_SEC)) {
                 shooterState = ShooterState.OPENING_BLOCKER;
                 blockerTimer.reset();
@@ -502,7 +514,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
             if (shooterState != ShooterState.OFF) {
                 // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
                 double boost = shooterState == ShooterState.FEEDING ? feedBoostRpm(blockerTimer.seconds()) : 0.0;
-                double targetRpm = shooterRpm + boost;
+                double targetRpm = shotRpm + boost;
                 double error = targetRpm - flywheelRpm;
                 if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {
                     flywheelIntegral = Range.clip(flywheelIntegral + FLYWHEEL_KI * error * dt,
@@ -550,7 +562,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
             telemetry.addData("BR Power", "%.2f", backRightPower);
             // telemetry.addData("Intake Power", "%.2f", intake.getPower());
             telemetry.addData("Shooter", shooterState);
-            telemetry.addData("Flywheel RPM", "%.0f (target %.0f, ready %.0f to %.0f)", flywheelRpm, shooterRpm, shooterRpm, shooterRpm + SHOOTER_READY_MARGIN_RPM);
+            telemetry.addData("Flywheel RPM", "%.0f (target %.0f, ready %.0f to %.0f, distance adj %+.0f)", flywheelRpm, shotRpm, shotRpm, shotRpm + SHOOTER_READY_MARGIN_RPM, distanceRpmAdjust);
             telemetry.addData("Flywheel raw", "%.0f ticks/s | power %.2f", flywheelRpm * TICKS_PER_REV / 60.0, flywheel.getPower());
             telemetry.addData("Flower bar", flowerBarUp ? "UP" : "DOWN");
             telemetry.addData("Intake distance", distanceSensor == null ? "not configured" : String.format("%.1f in%s", distanceIn, ballInRange ? " (ball)" : ""));
