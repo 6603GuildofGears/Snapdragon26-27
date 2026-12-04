@@ -9,6 +9,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 /*
  * Tuning OpMode for the shooter flywheel, intake feed and blocker (gamepad 1, no drive).
@@ -25,6 +26,7 @@ import com.qualcomm.robotcore.util.Range;
  *   A                   = blocker open/closed (toggle, not while shooting)
  */
 
+@Disabled
 @TeleOp(name = "Shooter Intake Tuner", group = "Tuning")
 public class Shooter_Intake_Tuner extends LinearOpMode {
 

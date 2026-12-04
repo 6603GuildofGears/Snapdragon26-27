@@ -19,7 +19,7 @@ import com.qualcomm.robotcore.util.Range;
  *   Left stick Y  (up = increase) = blocker position
  *   Dpad up = flowerBar up position, Dpad down = flowerBar down position
  */
-//@Disabled
+@Disabled
 @TeleOp(name = "Hardware Test", group = "Test")
 public class Hardware_Test extends LinearOpMode {
 

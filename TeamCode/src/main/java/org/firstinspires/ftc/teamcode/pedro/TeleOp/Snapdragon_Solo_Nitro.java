@@ -84,6 +84,8 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     static final double DRIVE_SCALE_FR = 0.927;
     static final double DRIVE_SCALE_BR = 0.929;
     static final double SHOOTER_RPM = 2425.0;
+    static final double LOW_BATTERY_VOLTS = 12.75;      // below this resting voltage the shot rpm goes up
+    static final double LOW_BATTERY_RPM_ADJUST = 100.0;
     // Distance to the tag picks the shot rpm: closer than LOW = rpm down, farther than HIGH = rpm up, in between = base
     static final double SHOT_DISTANCE_LOW_IN = 49.0;
     static final double SHOT_DISTANCE_HIGH_IN = 63.0;
@@ -239,6 +241,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
         double flywheelIntegral = 0.0;
         double shooterRpm = SHOOTER_RPM;
         double distanceRpmAdjust = 0.0;
+        double lowBatteryRpmAdjust = 0.0;
         boolean rpmUpWasPressed = false;
         boolean rpmDownWasPressed = false;
         ElapsedTime shooterTimer = new ElapsedTime();
@@ -424,7 +427,11 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
                 distanceRpmAdjust = targetDistance < SHOT_DISTANCE_LOW_IN ? -SHOT_DISTANCE_RPM_ADJUST
                         : targetDistance > SHOT_DISTANCE_HIGH_IN ? SHOT_DISTANCE_RPM_ADJUST : 0.0;
             }
-            double shotRpm = shooterRpm + distanceRpmAdjust;
+            // Low battery adjustment is picked while idle (voltage sags under load) and held while the shot runs
+            if (shooterState == ShooterState.OFF) {
+                lowBatteryRpmAdjust = batteryVoltageSensor.getVoltage() < LOW_BATTERY_VOLTS ? LOW_BATTERY_RPM_ADJUST : 0.0;
+            }
+            double shotRpm = shooterRpm + distanceRpmAdjust + lowBatteryRpmAdjust;
 
             // Shooter sequence: right bumper click starts it, click again stops it
             boolean rbPressed = gamepad1.right_bumper;

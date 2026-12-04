@@ -32,8 +32,8 @@ import java.util.List;
  *   Y               reset gyro heading (sets the field-centric "forward")
  *   X               toggle Limelight aim-lock
  *   Right bumper    shoot: spin up (closed-loop rpm), open blocker, feed; press again to stop
- *   Left bumper     intake in
- *   Left trigger    intake reverse
+ *   Left bumper     intake in (also runs automatically while the flower bar is down)
+ *   Left trigger    intake reverse (overrides the automatic intake)
  *   Right trigger   shooter reverse
  *   A (hold)        slug: slower translation (0.5 instead of 0.8), turn speed unchanged
  *   B               toggle flower bar up/down
@@ -82,6 +82,8 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
     static final double DRIVE_SCALE_FR = 0.927;
     static final double DRIVE_SCALE_BR = 0.929;
     static final double SHOOTER_RPM = 2425.0;
+    static final double LOW_BATTERY_VOLTS = 12.75;      // below this resting voltage the shot rpm goes up
+    static final double LOW_BATTERY_RPM_ADJUST = 75.0;
     // Distance to the tag picks the shot rpm: closer than LOW = rpm down, farther than HIGH = rpm up, in between = base
     static final double SHOT_DISTANCE_LOW_IN = 49.0;
     static final double SHOT_DISTANCE_HIGH_IN = 63.0;
@@ -237,6 +239,7 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
         double flywheelIntegral = 0.0;
         double shooterRpm = SHOOTER_RPM;
         double distanceRpmAdjust = 0.0;
+        double lowBatteryRpmAdjust = 0.0;
         boolean rpmUpWasPressed = false;
         boolean rpmDownWasPressed = false;
         ElapsedTime shooterTimer = new ElapsedTime();
@@ -422,7 +425,11 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
                 distanceRpmAdjust = targetDistance < SHOT_DISTANCE_LOW_IN ? -SHOT_DISTANCE_RPM_ADJUST
                         : targetDistance > SHOT_DISTANCE_HIGH_IN ? SHOT_DISTANCE_RPM_ADJUST : 0.0;
             }
-            double shotRpm = shooterRpm + distanceRpmAdjust;
+            // Low battery adjustment is picked while idle (voltage sags under load) and held while the shot runs
+            if (shooterState == ShooterState.OFF) {
+                lowBatteryRpmAdjust = batteryVoltageSensor.getVoltage() < LOW_BATTERY_VOLTS ? LOW_BATTERY_RPM_ADJUST : 0.0;
+            }
+            double shotRpm = shooterRpm + distanceRpmAdjust + lowBatteryRpmAdjust;
 
             // Shooter sequence: right bumper click starts it, click again stops it
             boolean rbPressed = gamepad1.right_bumper;
@@ -475,16 +482,18 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
                 intake.setPower(FEED_INTAKE_POWER);
             } else if (shooterState != ShooterState.OFF) {
                 intake.setPower(0);
-            } else if (gamepad1.left_bumper) {
-                intake.setPower(1);
             } else if (gamepad1.left_trigger > 0.1) {
                 intake.setPower(-0.25);
+            } else if (gamepad1.left_bumper || !flowerBarUp) {
+                // Flower bar down runs the intake automatically; the trigger above still overrides it
+                intake.setPower(1);
             } else {
                 intake.setPower(0);
             }
 
             // Rumble when a ball has been in range for BALL_SEEN_RUMBLE_SEC while intaking; the intake itself keeps running
-            boolean intaking = shooterState == ShooterState.OFF && gamepad1.left_bumper;
+            boolean intaking = shooterState == ShooterState.OFF && gamepad1.left_trigger <= 0.1
+                    && (gamepad1.left_bumper || !flowerBarUp);
 
             double distanceIn = Double.NaN;
             if (distanceSensor != null) {
