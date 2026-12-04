@@ -1,5 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro.TeleOp;
-
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -50,6 +50,7 @@ import java.util.Arrays;
  * centered CELL. It also turns on by itself when the shooter starts and off when it stops.
  * Hardware config name: "limelight". Driving works without it.
  */
+@Disabled
 @TeleOp(name = "Snapdragon Duo", group = "Snapdragon")
 public class Snapdragon_Duo extends LinearOpMode {
 

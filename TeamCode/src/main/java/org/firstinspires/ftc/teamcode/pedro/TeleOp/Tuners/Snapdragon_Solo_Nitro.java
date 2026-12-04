@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.pedro.TeleOp.Tuners;
-
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -45,6 +46,7 @@ import java.util.List;
  * while you drive. Moving the right stick overrides it; let go and it re-locks onto the most
  * centered CELL. Hardware config name: "limelight". Driving works without it.
  */
+@Disabled
 @TeleOp(name = "Snapdragon Solo Nitro", group = "Nitro")
 public class Snapdragon_Solo_Nitro extends LinearOpMode {
 
@@ -95,7 +97,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     static final double FLYWHEEL_FILTER_TAU_SEC = 0.04;   // low-pass on the noisy hub velocity
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;     // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
-    static final double SHOOTER_READY_MARGIN_RPM = 100.0; // sequence starts once the rpm is at target, up to this far above it (never below)
+    static final double SHOOTER_READY_MARGIN_RPM = 50.0; // sequence starts once the rpm is at target, up to this far above it (never below)
     static final double SHOOTER_RPM_STEP = 25.0;           // stick-button rpm adjustment
     static final double SHOOTER_AUTO_OFF_SEC = 15.0; // safety: shooter turns itself off this long after it was started
     static final double BLOCKER_OPEN = 0.23;

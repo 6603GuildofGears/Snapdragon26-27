@@ -33,7 +33,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     static final double CORNER_WAIT_SEC = 0.25; // sit at the corner with the intake running before leaving
     static final double SWEEP_DISTANCE_IN = 8; // how far down the wall (in y) the corner sweep goes before coming back
     static final double FLOWER_WAIT_SEC = 0.25; // sit at the flower with the intake running
-    static final double SHOOT2_RPM_OFFSET = -25; // shoot 2 fires this far off the normal shooter rpm
+    static final double SHOOT2_RPM_OFFSET = -40; // shoot 2 fires this far off the normal shooter rpm
     static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
     static final double STALL_MOVE_TOLERANCE_IN = 2; // movement smaller than this counts as not moving
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
@@ -72,7 +72,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     private final Pose shoot3toflower2bridgeControl1 = poseFactory.of(120, 24, 0); // control point
     private final Pose flower2intake = poseFactory.of(132, 90, 0);
     // Mini sweep in the x direction: intake pose minus half the sweep distance, then back in
-    private final Pose flower2minisweep = poseFactory.of(132 - SWEEP_DISTANCE_IN / 2, 124, 0);
+    private final Pose flower2minisweep = poseFactory.of(flower2intake.x() - SWEEP_DISTANCE_IN / 2, flower2intake.y(), 0);
 
     private final Pose thirdshottopark = poseFactory.of(128, 40, 90);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 16, 0);
@@ -106,7 +106,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             followOrSkip(flowertoshoot3()),
             instant(() -> shooter.setFlowerBar(false)),
             instant(() -> shooter.setIntakePower(0)),
-            waitMs(500),
+            waitMs(1000),
             shooter.shoot(),
             // Flower 2 (same sequence as flower 1, different coordinates): bridge, intake, mini sweep in x, then shot 4
             instant(() -> shooter.setFlowerBar(true)),
@@ -121,7 +121,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             followOrSkip(flower2toshoot4()),
             instant(() -> shooter.setFlowerBar(false)),
             instant(() -> shooter.setIntakePower(0)),
-            waitMs(500),
+            waitMs(1000),
             shooter.shoot(),
             followOrSkip(thirdshottopark())
         );

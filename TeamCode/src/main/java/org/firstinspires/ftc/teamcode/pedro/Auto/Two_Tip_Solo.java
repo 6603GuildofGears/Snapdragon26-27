@@ -3,7 +3,7 @@ package org.firstinspires.ftc.teamcode.pedro.Auto;
 import static com.pedropathing.api.Paths.*;
 import com.pedropathing.api.Paths;
 
-
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
@@ -26,6 +26,8 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.Shooter;
+
+@Disabled
 
 @Autonomous(name = "Two Tip Solo", group = "Two Tip")
 public class Two_Tip_Solo extends LinearOpMode {

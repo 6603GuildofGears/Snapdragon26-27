@@ -34,7 +34,7 @@ public class Shooter {
     static final double FLYWHEEL_FILTER_TAU_SEC = 0.04;        // low-pass on the noisy hub velocity
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;          // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 112.5; // only integrate this close to target
-    static final double SHOOTER_READY_MARGIN_RPM = 100.0; // feed starts once the rpm is at target, up to this far above it (never below)
+    static final double SHOOTER_READY_MARGIN_RPM = 50.0; // feed starts once the rpm is at target, up to this far above it (never below)
     static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2; // start anyway if the flywheel never reaches the ready rpm
     static final double SHOOTER_AUTO_OFF_SEC = 15.0;
 
@@ -49,9 +49,14 @@ public class Shooter {
     // Feed: one continuous feed with no pauses
     static final double FEED_INTAKE_POWER = 0.5;
     static final double FEED_SEC = 1;
-    static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before each boost step kicks in
-    static final double FEED_BOOST_RPM = 125.0;      // extra target rpm per boost step, to offset the drop from fast feeding
-    static final int FEED_BOOST_STEPS = 2;           // boost steps stack: +125 at 0.25 s, +250 at 0.5 s
+    // Feed boost offsets the rpm drop from fast feeding. Each set adds its RPM every DELAY_SEC for STEPS steps;
+    // the secondary set starts once the primary set has finished.
+    static final double PRIMARY_BOOST_RPM = 60.0;
+    static final double PRIMARY_BOOST_DELAY_SEC = 0.125;
+    static final int PRIMARY_BOOST_STEPS = 2;
+    static final double SECONDARY_BOOST_RPM = 40.0;
+    static final double SECONDARY_BOOST_DELAY_SEC = 0.125;
+    static final int SECONDARY_BOOST_STEPS = 12;
 
     private final DcMotorEx flywheel;
     private final DcMotor intake;
@@ -185,9 +190,7 @@ public class Shooter {
         double rpmSlope = (filteredRpm - previousRpm) / dt;
 
         // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
-        // Feeding adds FEED_BOOST_RPM every FEED_BOOST_DELAY_SEC, up to FEED_BOOST_STEPS times (0, +125, +250 rpm)
-        int boostSteps = feeding ? Math.min((int) (feedTimer.seconds() / FEED_BOOST_DELAY_SEC), FEED_BOOST_STEPS) : 0;
-        double boost = boostSteps * FEED_BOOST_RPM;
+        double boost = feeding ? feedBoostRpm(feedTimer.seconds()) : 0.0;
         double targetRpm = SHOOTER_RPM + rpmOffset + boost + (preSpinning ? SPINUP_EXTRA_RPM : 0.0);
         double error = targetRpm - filteredRpm;
         if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {
@@ -201,6 +204,15 @@ public class Shooter {
         double volts = voltageSensor.getVoltage();
         double voltageScale = volts > 7.0 ? 12.0 / volts : 1.0;
         flywheel.setPower(Range.clip(power * voltageScale, 0, 1));
+    }
+
+    /** Primary boost steps first, then the secondary steps once the primary set has finished. */
+    private double feedBoostRpm(double feedSeconds) {
+        int primarySteps = Math.min((int) (feedSeconds / PRIMARY_BOOST_DELAY_SEC), PRIMARY_BOOST_STEPS);
+        double secondaryStart = PRIMARY_BOOST_STEPS * PRIMARY_BOOST_DELAY_SEC;
+        int secondarySteps = feedSeconds < secondaryStart ? 0
+                : Math.min((int) ((feedSeconds - secondaryStart) / SECONDARY_BOOST_DELAY_SEC), SECONDARY_BOOST_STEPS);
+        return primarySteps * PRIMARY_BOOST_RPM + secondarySteps * SECONDARY_BOOST_RPM;
     }
 
     private double loopDeltaSeconds() {
