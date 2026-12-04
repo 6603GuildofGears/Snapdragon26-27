@@ -1,5 +1,5 @@
-package org.firstinspires.ftc.teamcode.pedro.TeleOp;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
+package org.firstinspires.ftc.teamcode.pedro.TeleOp.Tuners;
+
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -8,6 +8,8 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DistanceSensor;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -17,18 +19,34 @@ import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 
+import java.util.Arrays;
 import java.util.List;
 
 
 /*
- * Gamepad 1 A: toggle Limelight aim-lock. While on, the robot turns itself to stay pointed
- * at the middle of a BIOBUZZ CELL's 4 AprilTags (IDs 30-45, 4 per CELL) while you drive.
- * Moving the right stick overrides it; let go and it re-locks onto the most centered CELL.
- * Hardware config name: "limelight". Driving works without it; aim-lock is just disabled.
+ * ALL CONTROLS ON GAMEPAD 1 (field-centric drive by default; Back toggles robot-relative).
+ * During INIT press B for Red tags (30-37) or X for Blue tags (38-45). Defaults to Red.
+ *
+ *   Sticks          drive / turn
+ *   Back            toggle field-centric / robot-relative drive
+ *   Y               reset gyro heading (sets the field-centric "forward")
+ *   X               toggle Limelight aim-lock
+ *   Right bumper    shoot: spin up (closed-loop rpm), open blocker, feed; press again to stop
+ *   Left bumper     intake in
+ *   Left trigger    intake reverse
+ *   Right trigger   shooter reverse
+ *   A (hold)        slug: slower translation (0.5 instead of 0.8), turn speed unchanged
+ *   B               toggle flower bar up/down
+ *
+ * Intake distance sensor (hardware config name: "intakeDistance"): while intake is held, the driver's controller
+ * rumbles once a ball has been in range (under 3.5 in) for 0.25 s. The sensor never stops the intake.
+ *
+ * Aim-lock turns the robot to stay pointed at the middle of a BIOBUZZ CELL's 4 AprilTags
+ * while you drive. Moving the right stick overrides it; let go and it re-locks onto the most
+ * centered CELL. Hardware config name: "limelight". Driving works without it.
  */
-@Disabled
-@TeleOp(name = "Snapdragon Blue", group = "Snapdragon")
-public class Snapdragon_Blue extends LinearOpMode {
+@TeleOp(name = "Snapdragon Solo Slug", group = "Nitro")
+public class Snapdragon_Solo_Slug extends LinearOpMode {
 
     private static final double TICKS_PER_REV = 28.0;
 
@@ -45,13 +63,19 @@ public class Snapdragon_Blue extends LinearOpMode {
     static final double DEFAULT_DISTANCE_IN = 60.0;
     static final double MIN_DISTANCE_IN     = 18.0;
 
-    static final int FIRST_TAG_ID = 38;
-    static final int LAST_TAG_ID  = 45;
+    // Chosen during INIT: B = Red (30-37), X = Blue (38-45)
+    private int firstTagId = 30;
+    private int lastTagId  = 37;
 
-    static final double FLOWER_BAR_DOWN = 0.75;
+    static final double FLOWER_BAR_DOWN = 0.7;
     static final double FLOWER_BAR_UP   = 0.125;
 
-    static final double DRIVE_SPEED = 0.45;
+    static final double DRIVE_SPEED = 0.8;
+    static final double SLUG_SPEED = 0.25;
+    // A stick command that speeds up (or reverses) by more than this ramps in halving steps (0.5, 0.75, 0.875, ... of the change) to limit voltage sag; anything else applies instantly
+    static final double HARMONIC_RAMP_THRESHOLD = 0.5;
+    static final double HARMONIC_RAMP_TIME_SEC = 0.1;
+    static final int HARMONIC_RAMP_STEPS = 5; // 0.5, 0.75, 0.875, 0.9375, 0.96875, then full target
     // Measured peak rpm (FL 5186, BL 5186, FR 5314, BR 5229) matched to the slowest motor
     static final double DRIVE_SCALE_FL = 0.965;
     static final double DRIVE_SCALE_BL = 1.0;
@@ -72,24 +96,44 @@ public class Snapdragon_Blue extends LinearOpMode {
     static final double FLYWHEEL_MAX_INTEGRAL = 0.12;     // integral term power cap
     static final double FLYWHEEL_INTEGRATE_WINDOW_RPM = 150.0; // only integrate this close to target
     static final double SHOOTER_READY_MARGIN_RPM = 100.0; // sequence starts once the rpm is at target, up to this far above it (never below)
-    static final double SHOOTER_RPM_STEP = 25.0;           // dpad rpm adjustment
+    static final double SHOOTER_RPM_STEP = 25.0;           // stick-button rpm adjustment
     static final double SHOOTER_AUTO_OFF_SEC = 15.0; // safety: shooter turns itself off this long after it was started
     static final double BLOCKER_OPEN = 0.23;
     static final double BLOCKER_CLOSED = 0.204;
     static final double BLOCKER_OPEN_WAIT_SEC = 0.25; // make sure it is fully open before feeding
-    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.5; // start anyway if the flywheel never reaches the ready rpm
+    static final double SHOOTER_SPINUP_TIMEOUT_SEC = 2.0; // start anyway if the flywheel never reaches the ready rpm
 
     // Feed sequence: one continuous feed with no pauses
     static final double FEED_INTAKE_POWER = 0.6;
     static final double FEED_SEC = 3.0;
-    static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
-    static final double FEED_BOOST_RPM = 100.0;      // extra target rpm while feeding, to offset the drop from fast feeding
+    // Feed boost offsets the rpm drop from fast feeding. Each set adds its RPM every DELAY_SEC for STEPS steps;
+    // the secondary set starts once the primary set has finished.
+    static final double PRIMARY_BOOST_RPM = 50.0;
+    static final double PRIMARY_BOOST_DELAY_SEC = 0.25;
+    static final int PRIMARY_BOOST_STEPS = 1;
+    static final double SECONDARY_BOOST_RPM = 50.0;
+    static final double SECONDARY_BOOST_DELAY_SEC = 0.125;
+    static final int SECONDARY_BOOST_STEPS = 1;
+
+    static double feedBoostRpm(double feedSeconds) {
+        int primarySteps = Math.min((int) (feedSeconds / PRIMARY_BOOST_DELAY_SEC), PRIMARY_BOOST_STEPS);
+        double secondaryStart = PRIMARY_BOOST_STEPS * PRIMARY_BOOST_DELAY_SEC;
+        int secondarySteps = feedSeconds < secondaryStart ? 0
+                : Math.min((int) ((feedSeconds - secondaryStart) / SECONDARY_BOOST_DELAY_SEC), SECONDARY_BOOST_STEPS);
+        return primarySteps * PRIMARY_BOOST_RPM + secondarySteps * SECONDARY_BOOST_RPM;
+    }
 
     // Reverse pulse on stick release to cancel momentum
-    static final double BRAKE_PULSE_POWER = 0.05;
+    static final double BRAKE_PULSE_POWER = 0.1;
     static final double BRAKE_PULSE_SEC = 0.25;
     static final double BRAKE_STOPPED_IN_PER_SEC = 2.0; // end the pulse early below this speed
     static final int CELL_COUNT   = 4;
+
+    // ---- Intake distance sensor (ball detection) ----
+    static final String DISTANCE_SENSOR_NAME = "intakeDistance";
+    static final double DISTANCE_MAX_IN      = 12.0; // out-of-range readings are clipped to this
+    static final double BALL_RANGE_IN        = 3.5;  // a reading closer than this means a ball is in front of the sensor
+    static final double BALL_SEEN_RUMBLE_SEC = 0.125; // ball in range this long while intaking rumbles the controller
 
     private int lockedCell = -1; // -1 = none yet
     private final ElapsedTime lostTimer = new ElapsedTime();
@@ -145,6 +189,10 @@ public class Snapdragon_Blue extends LinearOpMode {
         backRightMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // blocker.setPosition(0.35);
+        
+
+        // Intake distance sensor (optional)
+        DistanceSensor distanceSensor = hardwareMap.tryGet(DistanceSensor.class, DISTANCE_SENSOR_NAME);
 
         // Limelight (optional)
         Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
@@ -155,15 +203,26 @@ public class Snapdragon_Blue extends LinearOpMode {
         }
 
         telemetry.addLine("Pinpoint Robot-Relative Drive Ready");
-        telemetry.addData("Limelight", cameraReady ? "ready - press A (gamepad 1) to aim-lock" : "not configured - aim-lock disabled");
+        telemetry.addData("Limelight", cameraReady ? "ready - press X to aim-lock" : "not configured - aim-lock disabled");
         telemetry.update();
 
-        waitForStart();
+        // Pick the alliance's tag range while waiting for Play
+        while (!isStarted() && !isStopRequested()) {
+            if (gamepad1.b) {
+                firstTagId = 30;
+                lastTagId = 37;
+            } else if (gamepad1.x) {
+                firstTagId = 38;
+                lastTagId = 45;
+            }
+            telemetry.addData("Alliance (B = Red, X = Blue)", firstTagId == 30 ? "RED tags 30-37" : "BLUE tags 38-45");
+            telemetry.update();
+        }
 
         if (isStopRequested()) return;
 
         boolean aimOn = false;
-        boolean aWasPressed = false;
+        boolean xWasPressed = false;
         boolean bWasPressed = false;
         boolean rbWasPressed = false;
         boolean flowerBarUp = true;
@@ -179,15 +238,58 @@ public class Snapdragon_Blue extends LinearOpMode {
         ElapsedTime brakeTimer = new ElapsedTime();
         double[] lastPowers = new double[4]; // FL, BL, FR, BR
         boolean wasMoving = false;
+        boolean fieldCentric = true;
+        boolean backWasPressed = false;
         boolean braking = false;
+        boolean stickDriveRamping = false;
+        ElapsedTime driveRampTimer = new ElapsedTime();
+        double[] appliedStick = new double[3]; // y, x, rx actually sent to the mixer
+        double[] rampStart = new double[3];
+        boolean rumbling = false;
+        ElapsedTime ballSeenTimer = new ElapsedTime();
 
         while (opModeIsActive()) {
             pinpoint.update();
 
             // Driver controls
-            double y = -gamepad1.left_stick_y * DRIVE_SPEED;
-            double x = gamepad1.left_stick_x * DRIVE_SPEED;
-            double rx = gamepad1.right_stick_x * DRIVE_SPEED;
+            double translateSpeed = gamepad1.a ? SLUG_SPEED : DRIVE_SPEED;
+            double stickY = -gamepad1.left_stick_y * translateSpeed;
+            double stickX = gamepad1.left_stick_x * translateSpeed;
+            double stickRx = gamepad1.right_stick_x * DRIVE_SPEED;
+            boolean hasStickInput = Math.abs(stickY) + Math.abs(stickX) + Math.abs(stickRx) > 0.01;
+            double[] stickTarget = {stickY, stickX, stickRx};
+            if (!hasStickInput) {
+                stickDriveRamping = false;
+                Arrays.fill(appliedStick, 0.0);
+            } else {
+                if (!stickDriveRamping) {
+                    for (int i = 0; i < 3; i++) {
+                        if (accelerationJump(appliedStick[i], stickTarget[i]) > HARMONIC_RAMP_THRESHOLD) {
+                            System.arraycopy(appliedStick, 0, rampStart, 0, 3);
+                            driveRampTimer.reset();
+                            stickDriveRamping = true;
+                            break;
+                        }
+                    }
+                }
+                if (stickDriveRamping && driveRampTimer.seconds() >= HARMONIC_RAMP_TIME_SEC) {
+                    stickDriveRamping = false;
+                }
+                for (int i = 0; i < 3; i++) {
+                    double out = stickTarget[i];
+                    if (stickDriveRamping) {
+                        double ramped = rampStart[i] + (stickTarget[i] - rampStart[i]) * harmonicRamp(driveRampTimer.seconds());
+                        boolean slowing = stickTarget[i] * ramped >= 0 && Math.abs(stickTarget[i]) <= Math.abs(ramped);
+                        if (!slowing) {
+                            out = ramped;
+                        }
+                    }
+                    appliedStick[i] = out;
+                }
+            }
+            double y = appliedStick[0];
+            double x = appliedStick[1];
+            double rx = appliedStick[2];
 
             // Dpad drives inverse robot-relative: up = back, down = forward, left = strafe right, right = strafe left
             if (gamepad1.dpad_up) {
@@ -201,35 +303,39 @@ public class Snapdragon_Blue extends LinearOpMode {
                 x = -DRIVE_SPEED;
             }
 
-            // Bumpers strafe: right bumper = left, left bumper = right
-            if (gamepad1.right_bumper) {
-                x = -DRIVE_SPEED;
-            } else if (gamepad1.left_bumper) {
-                x = DRIVE_SPEED;
-            }
-
             // Reset field heading
             if (gamepad1.y) {
                 pinpoint.resetPosAndIMU();
             }
 
-            // Robot-relative drive (no field-centric rotation)
+            // Back button toggles field-centric / robot-relative drive
+            boolean backPressed = gamepad1.back;
+            if (backPressed && !backWasPressed) {
+                fieldCentric = !fieldCentric;
+            }
+            backWasPressed = backPressed;
+
             double rotX = x;
             double rotY = y;
+            if (fieldCentric) {
+                double botHeading = pinpoint.getHeading(AngleUnit.RADIANS);
+                rotX = x * Math.cos(-botHeading) - y * Math.sin(-botHeading);
+                rotY = x * Math.sin(-botHeading) + y * Math.cos(-botHeading);
+            }
 
             // Strafing compensation
             rotX *= 1.1;
 
             // Aim-lock toggle (only on the press, not while held)
-            boolean aPressed = gamepad1.a;
-            if (aPressed && !aWasPressed && cameraReady) {
+            boolean xPressed = gamepad1.x;
+            if (xPressed && !xWasPressed && cameraReady) {
                 aimOn = !aimOn;
                 lockedCell = -1;
                 lostTimer.reset();
             }
-            aWasPressed = aPressed;
+            xWasPressed = xPressed;
 
-            String aimStatus = cameraReady ? "OFF (press A)" : "no Limelight";
+            String aimStatus = cameraReady ? "OFF (press X)" : "no Limelight";
             if (aimOn) {
                 if (Math.abs(gamepad1.right_stick_x) > OVERRIDE_DEADBAND) {
                     // Driver override; re-lock on whatever is closest to the crosshair after release
@@ -297,9 +403,9 @@ public class Snapdragon_Blue extends LinearOpMode {
             frontRightMotor.setPower(frontRightPower);
             backRightMotor.setPower(backRightPower);
 
-            // Dpad up/down adjusts the shooter rpm
-            boolean rpmUp = gamepad2.dpad_up;
-            boolean rpmDown = gamepad2.dpad_down;
+            // Stick buttons adjust the shooter rpm (dpad is used for driving here): right = up, left = down
+            boolean rpmUp = gamepad1.right_stick_button;
+            boolean rpmDown = gamepad1.left_stick_button;
             if (rpmUp && !rpmUpWasPressed) shooterRpm += SHOOTER_RPM_STEP;
             if (rpmDown && !rpmDownWasPressed) shooterRpm -= SHOOTER_RPM_STEP;
             rpmUpWasPressed = rpmUp;
@@ -307,10 +413,9 @@ public class Snapdragon_Blue extends LinearOpMode {
             shooterRpm = Range.clip(shooterRpm, 0, 6000.0);
 
             // Shooter sequence: right bumper click starts it, click again stops it
-            boolean rbPressed = gamepad2.right_bumper;
+            boolean rbPressed = gamepad1.right_bumper;
             if (rbPressed && !rbWasPressed) {
                 shooterState = shooterState == ShooterState.OFF ? ShooterState.SPINNING_UP : ShooterState.OFF;
-                flywheelIntegral = 0;
                 shooterTimer.reset();
                 // Aim-lock follows the shooter: on when shooting starts, off when it stops
                 if (cameraReady) {
@@ -358,20 +463,43 @@ public class Snapdragon_Blue extends LinearOpMode {
                 intake.setPower(FEED_INTAKE_POWER);
             } else if (shooterState != ShooterState.OFF) {
                 intake.setPower(0);
-            } else if (gamepad1.right_trigger > 0.1 || gamepad2.left_bumper) {
+            } else if (gamepad1.left_bumper) {
                 intake.setPower(1);
-            } else if (gamepad1.left_trigger > 0.1 || gamepad2.left_trigger > 0.1) {
+            } else if (gamepad1.left_trigger > 0.1) {
                 intake.setPower(-0.25);
             } else {
                 intake.setPower(0);
+            }
+
+            // Rumble when a ball has been in range for BALL_SEEN_RUMBLE_SEC while intaking; the intake itself keeps running
+            boolean intaking = shooterState == ShooterState.OFF && gamepad1.left_bumper;
+
+            double distanceIn = Double.NaN;
+            if (distanceSensor != null) {
+                double reading = distanceSensor.getDistance(DistanceUnit.INCH);
+                if (!Double.isNaN(reading)) {
+                    distanceIn = Range.clip(reading, 0, DISTANCE_MAX_IN);
+                }
+            }
+
+            boolean ballInRange = !Double.isNaN(distanceIn) && distanceIn < BALL_RANGE_IN;
+            if (!(intaking && ballInRange)) {
+                ballSeenTimer.reset();
+            }
+            boolean shouldRumble = ballSeenTimer.seconds() >= BALL_SEEN_RUMBLE_SEC;
+            if (shouldRumble && !rumbling) {
+                gamepad1.rumble(1.0, 1.0, Gamepad.RUMBLE_DURATION_CONTINUOUS);
+                rumbling = true;
+            } else if (!shouldRumble && rumbling) {
+                gamepad1.stopRumble();
+                rumbling = false;
             }
 
             // //Flywheel
             double rpm = 2500.0;
             if (shooterState != ShooterState.OFF) {
                 // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
-                double boost = shooterState == ShooterState.FEEDING && blockerTimer.seconds() >= FEED_BOOST_DELAY_SEC
-                        ? FEED_BOOST_RPM : 0.0;
+                double boost = shooterState == ShooterState.FEEDING ? feedBoostRpm(blockerTimer.seconds()) : 0.0;
                 double targetRpm = shooterRpm + boost;
                 double error = targetRpm - flywheelRpm;
                 if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {
@@ -384,29 +512,33 @@ public class Snapdragon_Blue extends LinearOpMode {
                 double volts = batteryVoltageSensor.getVoltage();
                 double voltageScale = volts > 7.0 ? 12.0 / volts : 1.0;
                 flywheel.setPower(Range.clip(power * voltageScale, 0, 1));
-            } else if (gamepad2.right_trigger > 0.1) {
+            } else if (gamepad1.right_trigger > 0.1) {
+                flywheelIntegral = 0;
                 flywheel.setPower(-flywheelPower(rpm));
             } else {
+                flywheelIntegral = 0;
                 flywheel.setPower(0);
-        
             }
 
 
             // // Blocker
-            boolean blockerOpen = gamepad2.a
-                    || shooterState == ShooterState.OPENING_BLOCKER
+            boolean blockerOpen = shooterState == ShooterState.OPENING_BLOCKER
                     || shooterState == ShooterState.FEEDING;
             blocker.setPosition(blockerOpen ? BLOCKER_OPEN : BLOCKER_CLOSED);
-                 // Flower Bar
-            boolean bPressed = gamepad2.b;
+
+            // Flower Bar
+            boolean bPressed = gamepad1.b;
             if (bPressed && !bWasPressed) {
                 flowerBarUp = !flowerBarUp;
             }
             bWasPressed = bPressed;
             flowerBar.setPosition(flowerBarUp ? FLOWER_BAR_UP : FLOWER_BAR_DOWN);
+            
 
             // Telemetry
             telemetry.addData("Aim", aimStatus);
+            telemetry.addData("Drive mode (Back to toggle)", fieldCentric ? "FIELD-CENTRIC" : "ROBOT-RELATIVE");
+            telemetry.addData("Drive speed", "%s | translate %.2f, turn %.2f", gamepad1.a ? "SLUG" : "normal", translateSpeed, DRIVE_SPEED);
             telemetry.addData("Heading", "%.2f degrees", pinpoint.getHeading(AngleUnit.DEGREES));
             telemetry.addData("Pinpoint X", "%.2f", pinpoint.getPosX(DistanceUnit.INCH));
             telemetry.addData("Pinpoint Y", "%.2f", pinpoint.getPosY(DistanceUnit.INCH));
@@ -419,9 +551,11 @@ public class Snapdragon_Blue extends LinearOpMode {
             telemetry.addData("Flywheel RPM", "%.0f (target %.0f, ready %.0f to %.0f)", flywheelRpm, shooterRpm, shooterRpm, shooterRpm + SHOOTER_READY_MARGIN_RPM);
             telemetry.addData("Flywheel raw", "%.0f ticks/s | power %.2f", flywheelRpm * TICKS_PER_REV / 60.0, flywheel.getPower());
             telemetry.addData("Flower bar", flowerBarUp ? "UP" : "DOWN");
+            telemetry.addData("Intake distance", distanceSensor == null ? "not configured" : String.format("%.1f in%s", distanceIn, ballInRange ? " (ball)" : ""));
             telemetry.update();
         }
 
+        gamepad1.stopRumble();
         if (limelight != null) limelight.stop();
     }
 
@@ -440,8 +574,8 @@ public class Snapdragon_Blue extends LinearOpMode {
 
         for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
             int id = tag.getFiducialId();
-            if (id < FIRST_TAG_ID || id > LAST_TAG_ID) continue;
-            int cell = (id - FIRST_TAG_ID) / 4;
+            if (id < firstTagId || id > lastTagId) continue;
+            int cell = (id - firstTagId) / 4;
             txSum[cell] += tag.getTargetXDegrees();
             count[cell]++;
             double dist = distanceInches(tag);
@@ -475,6 +609,23 @@ public class Snapdragon_Blue extends LinearOpMode {
         Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
         double dist = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
         return dist < 0.1 ? Double.NaN : dist;
+    }
+
+    /** How much a command speeds up in the new direction; slowing down toward zero counts as 0, a reversal counts the full swing. */
+    private static double accelerationJump(double applied, double target) {
+        if (applied * target >= 0) {
+            return Math.max(0.0, Math.abs(target) - Math.abs(applied));
+        }
+        return Math.abs(target - applied);
+    }
+
+    /** Fraction of target after elapsedSec: 1 - 0.5^(n+1) for equal-length step n, then 1.0 once the ramp time is up. */
+    private static double harmonicRamp(double elapsedSec) {
+        if (elapsedSec >= HARMONIC_RAMP_TIME_SEC) {
+            return 1.0;
+        }
+        int step = (int) (elapsedSec / (HARMONIC_RAMP_TIME_SEC / HARMONIC_RAMP_STEPS));
+        return 1.0 - Math.pow(0.5, step + 1);
     }
 
     /** Opposite-direction pulse for one wheel, never stronger than the power it was running at. */

@@ -108,8 +108,22 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
     // Feed sequence: one continuous feed with no pauses
     static final double FEED_INTAKE_POWER = 0.6;
     static final double FEED_SEC = 3.0;
-    static final double FEED_BOOST_DELAY_SEC = 0.25; // feeding this long before the boost kicks in
-    static final double FEED_BOOST_RPM = 100.0;      // extra target rpm while feeding, to offset the drop from fast feeding
+    // Feed boost offsets the rpm drop from fast feeding. Each set adds its RPM every DELAY_SEC for STEPS steps;
+    // the secondary set starts once the primary set has finished.
+    static final double PRIMARY_BOOST_RPM = 50.0;
+    static final double PRIMARY_BOOST_DELAY_SEC = 0.25;
+    static final int PRIMARY_BOOST_STEPS = 1;
+    static final double SECONDARY_BOOST_RPM = 50.0;
+    static final double SECONDARY_BOOST_DELAY_SEC = 0.125;
+    static final int SECONDARY_BOOST_STEPS = 1;
+
+    static double feedBoostRpm(double feedSeconds) {
+        int primarySteps = Math.min((int) (feedSeconds / PRIMARY_BOOST_DELAY_SEC), PRIMARY_BOOST_STEPS);
+        double secondaryStart = PRIMARY_BOOST_STEPS * PRIMARY_BOOST_DELAY_SEC;
+        int secondarySteps = feedSeconds < secondaryStart ? 0
+                : Math.min((int) ((feedSeconds - secondaryStart) / SECONDARY_BOOST_DELAY_SEC), SECONDARY_BOOST_STEPS);
+        return primarySteps * PRIMARY_BOOST_RPM + secondarySteps * SECONDARY_BOOST_RPM;
+    }
 
     // Reverse pulse on stick release to cancel momentum
     static final double BRAKE_PULSE_POWER = 0.1;
@@ -487,8 +501,7 @@ public class Snapdragon_Solo_Nitro extends LinearOpMode {
             double rpm = 2500.0;
             if (shooterState != ShooterState.OFF) {
                 // After the first moments of feeding, raise the target to offset the rpm lost to fast feeding
-                double boost = shooterState == ShooterState.FEEDING && blockerTimer.seconds() >= FEED_BOOST_DELAY_SEC
-                        ? FEED_BOOST_RPM : 0.0;
+                double boost = shooterState == ShooterState.FEEDING ? feedBoostRpm(blockerTimer.seconds()) : 0.0;
                 double targetRpm = shooterRpm + boost;
                 double error = targetRpm - flywheelRpm;
                 if (Math.abs(error) < FLYWHEEL_INTEGRATE_WINDOW_RPM) {
