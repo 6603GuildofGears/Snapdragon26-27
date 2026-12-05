@@ -160,6 +160,21 @@ public class Shooter {
         return filteredRpm;
     }
 
+    /** True from the start of a shot until the feed begins (spin-up and blocker opening). */
+    public boolean isSpinningUp() {
+        return active && !preSpinning && !feeding;
+    }
+
+    public boolean isFeeding() {
+        return feeding;
+    }
+
+    /** Flywheel rpm as a fraction of the current shot target, 0 to 1. */
+    public double getSpinProgress() {
+        double target = SHOOTER_RPM + rpmOffset;
+        return target > 0 ? Range.clip(filteredRpm / target, 0, 1) : 0;
+    }
+
     private double readRpm() {
         return flywheel.getVelocity() * (FLYWHEEL_ENCODER_INVERTED ? -1 : 1) * 60.0 / TICKS_PER_REV;
     }

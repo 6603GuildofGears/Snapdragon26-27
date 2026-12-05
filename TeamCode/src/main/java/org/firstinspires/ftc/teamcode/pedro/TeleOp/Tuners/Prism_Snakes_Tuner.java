@@ -24,6 +24,7 @@ import org.firstinspires.ftc.teamcode.Prism.PrismAnimations;
  *   A / X               = brightness +10 % / -10 %
  *   Y                   = save to Artboard 0 and enable it as the boot animation
  */
+@com.qualcomm.robotcore.eventloop.opmode.Disabled
 @TeleOp(name = "Prism Snakes Tuner", group = "Tuning")
 public class Prism_Snakes_Tuner extends LinearOpMode {
 

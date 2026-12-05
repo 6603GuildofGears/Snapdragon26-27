@@ -45,7 +45,7 @@ import java.util.concurrent.TimeUnit;
  */
 
 @TeleOp(name="Prism Artboard Example", group="Linear OpMode")
-//@Disabled
+@com.qualcomm.robotcore.eventloop.opmode.Disabled
 
 public class GoBildaPrismArtboardExample extends LinearOpMode {
 

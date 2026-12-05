@@ -24,11 +24,8 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import com.qualcomm.robotcore.hardware.DistanceSensor;
 import com.qualcomm.robotcore.util.Range;
-import org.firstinspires.ftc.teamcode.Prism.Color;
 import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver;
-import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.Artboard;
-import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.LayerHeight;
-import org.firstinspires.ftc.teamcode.Prism.PrismAnimations;
+import org.firstinspires.ftc.teamcode.pedro.ShotLeds;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -47,21 +44,17 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     static final double HIVE_TAG_MAX_DISTANCE_IN = 70; // only tags this close count for the hive check (the far tags are ignored)
     static final double HIVE_CHECK_SEC = 0.5; // how long the final shot waits for the close tags to show up before giving up
 
-    // Intake distance sensor + Prism LEDs: sensor in range LED_FULL_SEC straight starts a green flash sequence
+    // Intake distance sensor + Prism LEDs (see ShotLeds for the red shot snake and the green ball-held sequence)
     static final String DISTANCE_SENSOR_NAME = "intakeDistance";
     static final String PRISM_NAME = "prism";
     static final double DISTANCE_MAX_IN = 12.0; // out-of-range readings are clipped to this
     static final double BALL_RANGE_IN = 3.5;    // closer than this means a ball is in front of the sensor
-    static final double LED_FULL_SEC = 0.5;
-    static final double LED_FLASH_SEC = 0.15;   // length of each on / off step: on, off, on, off, then solid green
 
     private Follower follower;
     private Shooter shooter;
     private Limelight3A limelight;
     private DistanceSensor distanceSensor;
-    private GoBildaPrismDriver prism;
-    private final ElapsedTime ledFullTimer = new ElapsedTime();
-    private int ledShownMode = 0; // 0 = default artboard, 1 = green, 2 = off (flash gap)
+    private ShotLeds leds;
     private final ElapsedTime stallTimer = new ElapsedTime();
     private double stallX, stallY;
 
@@ -152,25 +145,12 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     }
 
     private void updateLeds() {
-        if (prism == null || distanceSensor == null) return;
-        double reading = distanceSensor.getDistance(DistanceUnit.INCH);
-        boolean ballInRange = !Double.isNaN(reading) && Range.clip(reading, 0, DISTANCE_MAX_IN) < BALL_RANGE_IN;
-        if (!ballInRange) ledFullTimer.reset();
-
-        // Once full: on, off, on, off, then solid green. Not full: the saved default artboard
-        int mode = 0;
-        if (ballInRange && ledFullTimer.seconds() >= LED_FULL_SEC) {
-            int step = (int) ((ledFullTimer.seconds() - LED_FULL_SEC) / LED_FLASH_SEC);
-            mode = (step < 4 && step % 2 == 1) ? 2 : 1;
+        boolean ballInRange = false;
+        if (distanceSensor != null) {
+            double reading = distanceSensor.getDistance(DistanceUnit.INCH);
+            ballInRange = !Double.isNaN(reading) && Range.clip(reading, 0, DISTANCE_MAX_IN) < BALL_RANGE_IN;
         }
-        if (mode == ledShownMode) return;
-        if (mode == 0) {
-            prism.loadAnimationsFromArtboard(Artboard.ARTBOARD_0);
-        } else {
-            prism.clearAllAnimations();
-            if (mode == 1) prism.insertAndUpdateAnimation(LayerHeight.LAYER_0, new PrismAnimations.Solid(Color.GREEN));
-        }
-        ledShownMode = mode;
+        leds.update(shooter.isSpinningUp(), shooter.getSpinProgress(), shooter.isFeeding(), ballInRange);
     }
 
     /** True if the Limelight currently sees an AprilTag with a valid 3D pose within HIVE_TAG_MAX_DISTANCE_IN (ignores the far tags). */
@@ -218,7 +198,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
 
         limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
         distanceSensor = hardwareMap.tryGet(DistanceSensor.class, DISTANCE_SENSOR_NAME);
-        prism = hardwareMap.tryGet(GoBildaPrismDriver.class, PRISM_NAME);
+        leds = new ShotLeds(hardwareMap.tryGet(GoBildaPrismDriver.class, PRISM_NAME));
         if (limelight != null) {
             limelight.pipelineSwitch(LIMELIGHT_PIPELINE);
             limelight.start();
