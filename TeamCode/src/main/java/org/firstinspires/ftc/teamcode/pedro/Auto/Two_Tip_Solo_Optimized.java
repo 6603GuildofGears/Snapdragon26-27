@@ -22,6 +22,13 @@ import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import com.qualcomm.robotcore.hardware.DistanceSensor;
+import com.qualcomm.robotcore.util.Range;
+import org.firstinspires.ftc.teamcode.Prism.Color;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.Artboard;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.LayerHeight;
+import org.firstinspires.ftc.teamcode.Prism.PrismAnimations;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -37,10 +44,24 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
     static final double STALL_MOVE_TOLERANCE_IN = 2; // movement smaller than this counts as not moving
     static final int LIMELIGHT_PIPELINE = 0; // pipeline set up for AprilTags with 3D enabled
+    static final double HIVE_TAG_MAX_DISTANCE_IN = 70; // only tags this close count for the hive check (the far tags are ignored)
+    static final double HIVE_CHECK_SEC = 0.5; // how long the final shot waits for the close tags to show up before giving up
+
+    // Intake distance sensor + Prism LEDs: sensor in range LED_FULL_SEC straight starts a green flash sequence
+    static final String DISTANCE_SENSOR_NAME = "intakeDistance";
+    static final String PRISM_NAME = "prism";
+    static final double DISTANCE_MAX_IN = 12.0; // out-of-range readings are clipped to this
+    static final double BALL_RANGE_IN = 3.5;    // closer than this means a ball is in front of the sensor
+    static final double LED_FULL_SEC = 0.5;
+    static final double LED_FLASH_SEC = 0.15;   // length of each on / off step: on, off, on, off, then solid green
 
     private Follower follower;
     private Shooter shooter;
     private Limelight3A limelight;
+    private DistanceSensor distanceSensor;
+    private GoBildaPrismDriver prism;
+    private final ElapsedTime ledFullTimer = new ElapsedTime();
+    private int ledShownMode = 0; // 0 = default artboard, 1 = green, 2 = off (flash gap)
     private final ElapsedTime stallTimer = new ElapsedTime();
     private double stallX, stallY;
 
@@ -74,7 +95,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     // Mini sweep in the x direction: intake pose minus half the sweep distance, then back in
     private final Pose flower2minisweep = poseFactory.of(flower2intake.x() - SWEEP_DISTANCE_IN / 2, flower2intake.y(), 0);
 
-    private final Pose thirdshottopark = poseFactory.of(128, 40, 90);
+    private final Pose thirdshottopark = poseFactory.of(128, 40, 180);
     private final Pose thirdshottoparkControl1 = poseFactory.of(84, 16, 0);
 
     // Autonomous routine
@@ -122,9 +143,49 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             instant(() -> shooter.setFlowerBar(false)),
             instant(() -> shooter.setIntakePower(0)),
             waitMs(1000),
-            shooter.shoot(),
+            // Hive check: the close tags only stay visible if the hive hasn't tipped. Give the camera a moment to see them.
+            race(waitUntil(this::hiveTagsVisible), waitMs(HIVE_CHECK_SEC * 1000)),
+            // Tipped (no close tags): skip the shot and shut the pre-spun shooter off
+            conditional(this::hiveTagsVisible, shooter.shoot(), instant(shooter::stop)),
             followOrSkip(thirdshottopark())
         );
+    }
+
+    private void updateLeds() {
+        if (prism == null || distanceSensor == null) return;
+        double reading = distanceSensor.getDistance(DistanceUnit.INCH);
+        boolean ballInRange = !Double.isNaN(reading) && Range.clip(reading, 0, DISTANCE_MAX_IN) < BALL_RANGE_IN;
+        if (!ballInRange) ledFullTimer.reset();
+
+        // Once full: on, off, on, off, then solid green. Not full: the saved default artboard
+        int mode = 0;
+        if (ballInRange && ledFullTimer.seconds() >= LED_FULL_SEC) {
+            int step = (int) ((ledFullTimer.seconds() - LED_FULL_SEC) / LED_FLASH_SEC);
+            mode = (step < 4 && step % 2 == 1) ? 2 : 1;
+        }
+        if (mode == ledShownMode) return;
+        if (mode == 0) {
+            prism.loadAnimationsFromArtboard(Artboard.ARTBOARD_0);
+        } else {
+            prism.clearAllAnimations();
+            if (mode == 1) prism.insertAndUpdateAnimation(LayerHeight.LAYER_0, new PrismAnimations.Solid(Color.GREEN));
+        }
+        ledShownMode = mode;
+    }
+
+    /** True if the Limelight currently sees an AprilTag with a valid 3D pose within HIVE_TAG_MAX_DISTANCE_IN (ignores the far tags). */
+    private boolean hiveTagsVisible() {
+        if (limelight == null) return true; // no camera: assume the hive is fine and shoot like normal
+        LLResult result = limelight.getLatestResult();
+        if (result == null) return false;
+        for (LLResultTypes.FiducialResult tag : result.getFiducialResults()) {
+            Pose3D pose = tag.getTargetPoseCameraSpace();
+            if (pose == null) continue;
+            Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
+            double dist = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+            if (dist >= 0.1 && dist <= HIVE_TAG_MAX_DISTANCE_IN) return true; // dist ~0 = 3D not enabled on the pipeline
+        }
+        return false;
     }
 
     /** Follows the path, but moves on if the robot hasn't moved for STALL_TIMEOUT_SEC. */
@@ -156,6 +217,8 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
         follower.update();
 
         limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
+        distanceSensor = hardwareMap.tryGet(DistanceSensor.class, DISTANCE_SENSOR_NAME);
+        prism = hardwareMap.tryGet(GoBildaPrismDriver.class, PRISM_NAME);
         if (limelight != null) {
             limelight.pipelineSwitch(LIMELIGHT_PIPELINE);
             limelight.start();
@@ -177,6 +240,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             follower.update();
             shooter.update();
             updateStall();
+            updateLeds();
             Scheduler.execute();
 
             addTagTelemetry();

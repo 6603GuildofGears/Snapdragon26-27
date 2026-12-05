@@ -18,6 +18,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
 import org.firstinspires.ftc.robotcore.external.navigation.Position;
+import org.firstinspires.ftc.teamcode.Prism.Color;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.Artboard;
+import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver.LayerHeight;
+import org.firstinspires.ftc.teamcode.Prism.PrismAnimations;
 
 import java.util.Arrays;
 import java.util.List;
@@ -140,6 +145,9 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
     static final double DISTANCE_MAX_IN      = 12.0; // out-of-range readings are clipped to this
     static final double BALL_RANGE_IN        = 3.5;  // a reading closer than this means a ball is in front of the sensor
     static final double BALL_SEEN_RUMBLE_SEC = 0.125; // ball in range this long while intaking rumbles the controller
+    static final String PRISM_NAME = "prism";
+    static final double LED_FULL_SEC = 1.0;           // sensor in range this long starts the green flash sequence
+    static final double LED_FLASH_SEC = 0.15;         // length of each on / off step in the sequence
 
     private int lockedCell = -1; // -1 = none yet
     private final ElapsedTime lostTimer = new ElapsedTime();
@@ -200,6 +208,9 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
         // Intake distance sensor (optional)
         DistanceSensor distanceSensor = hardwareMap.tryGet(DistanceSensor.class, DISTANCE_SENSOR_NAME);
 
+        // Prism LEDs (optional): green while the intake sensor holds a ball in range, otherwise the saved Artboard 0
+        GoBildaPrismDriver prism = hardwareMap.tryGet(GoBildaPrismDriver.class, PRISM_NAME);
+
         // Limelight (optional)
         Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
         boolean cameraReady = limelight != null;
@@ -254,6 +265,8 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
         double[] appliedStick = new double[3]; // y, x, rx actually sent to the mixer
         double[] rampStart = new double[3];
         boolean rumbling = false;
+        ElapsedTime ledFullTimer = new ElapsedTime();
+        int ledShownMode = 0; // 0 = default artboard, 1 = green, 2 = off (flash gap)
         ElapsedTime ballSeenTimer = new ElapsedTime();
 
         while (opModeIsActive()) {
@@ -508,6 +521,26 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
                 ballSeenTimer.reset();
             }
             boolean shouldRumble = ballSeenTimer.seconds() >= BALL_SEEN_RUMBLE_SEC;
+            // Green once the sensor has had something in range for LED_FULL_SEC straight
+            if (!ballInRange) ledFullTimer.reset();
+            boolean ledFull = ledFullTimer.seconds() >= LED_FULL_SEC;
+            // Flash sequence once full: on, off, on, off, then solid green. Not full: the saved default
+            int ledMode = 0;
+            if (ledFull) {
+                int step = (int) ((ledFullTimer.seconds() - LED_FULL_SEC) / LED_FLASH_SEC);
+                ledMode = (step < 4 && step % 2 == 1) ? 2 : 1;
+            }
+            if (prism != null && ledMode != ledShownMode) {
+                if (ledMode == 0) {
+                    prism.loadAnimationsFromArtboard(Artboard.ARTBOARD_0);
+                } else {
+                    prism.clearAllAnimations();
+                    if (ledMode == 1) {
+                        prism.insertAndUpdateAnimation(LayerHeight.LAYER_0, new PrismAnimations.Solid(Color.GREEN));
+                    }
+                }
+                ledShownMode = ledMode;
+            }
             if (shouldRumble && !rumbling) {
                 gamepad1.rumble(1.0, 1.0, Gamepad.RUMBLE_DURATION_CONTINUOUS);
                 rumbling = true;
@@ -572,6 +605,7 @@ public class Snapdragon_Solo_Slug extends LinearOpMode {
             telemetry.addData("Flywheel RPM", "%.0f (target %.0f, ready %.0f to %.0f, distance adj %+.0f)", flywheelRpm, shotRpm, shotRpm, shotRpm + SHOOTER_READY_MARGIN_RPM, distanceRpmAdjust);
             telemetry.addData("Flywheel raw", "%.0f ticks/s | power %.2f", flywheelRpm * TICKS_PER_REV / 60.0, flywheel.getPower());
             telemetry.addData("Flower bar", flowerBarUp ? "UP" : "DOWN");
+            telemetry.addData("LEDs", ledFull ? "green (ball held)" : "default");
             telemetry.addData("Intake distance", distanceSensor == null ? "not configured" : String.format("%.1f in%s", distanceIn, ballInRange ? " (ball)" : ""));
             telemetry.update();
         }
