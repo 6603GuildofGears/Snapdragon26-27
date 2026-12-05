@@ -20,7 +20,7 @@ import com.qualcomm.robotcore.util.Range;
 public class Shooter {
     static final double TICKS_PER_REV = 28.0;
     static final double SHOOTER_RPM = 2475.0;
-    static final double SPINUP_EXTRA_RPM = 50.0; // extra target rpm while pre-spinning on the way to the shoot pose
+    static final double SPINUP_EXTRA_RPM = 75.0; // extra target rpm while pre-spinning on the way to the shoot pose
 
     // Flywheel encoder counts negative when driven forward, so the hub's own velocity loop can't be used.
     // The flywheel runs closed loop here instead (gains from Flywheel_AutoTuner, in 12V-normalized power):
