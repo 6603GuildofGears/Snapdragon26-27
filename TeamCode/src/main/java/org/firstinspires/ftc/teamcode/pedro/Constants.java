@@ -17,11 +17,13 @@ import com.pedropathing.revhub.localizers.PinpointLocalizer;
 
 public class Constants {
   
-   public static Follower create(HardwareMap h) {
-        // return new Follower(Drivetrain, Localizer, Foresight);
-        return null;
-    }
-
+ public static Follower create(HardwareMap h) {
+    return new Follower(
+        new PinpointLocalizer(h, localizerConfig),
+        new Mecanum(h, drivetrainConfig),
+        new Foresight(foresightConfig)
+    );
+}
     public static MecanumConfig drivetrainConfig = new MecanumConfig(c -> {
     c.frontLeftName.set("frontLeftMotor");
     c.frontRightName.set("frontRightMotor");
