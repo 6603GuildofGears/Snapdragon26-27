@@ -1,5 +1,5 @@
 package org.firstinspires.ftc.teamcode.pedro.TeleOp.Tuners;
-
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
@@ -47,6 +47,7 @@ import java.util.List;
  * while you drive. Moving the right stick overrides it; let go and it re-locks onto the most
  * centered CELL. Hardware config name: "limelight". Driving works without it.
  */
+@Disabled
 @TeleOp(name = "Snapdragon Solo Slug", group = "Nitro")
 public class Snapdragon_Solo_Slug extends LinearOpMode {
 
