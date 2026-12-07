@@ -60,7 +60,7 @@ public static ForesightConfig foresightConfig = new ForesightConfig(
                 c.coast.set(Controller.proportionalFeedforward(0.010816181740577566));
                 c.brake.set(Controller.proportionalFeedforward(0.00919375447949093));
 
-                c.headingFeedback.set(Controller.proportional(7.13734859426439));
+                c.headingFeedback.set(Controller.proportional(5.5));
                 c.headingBrakeCoefficients.set(Vector2D.cartesian(0.06909566117460718, 0.0070545097745614935));
 
                 c.linearBrakeCoefficients.set(Matrix.diag(0.11969944226590115, 0.08977903907882033));

@@ -62,7 +62,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
 
     private final Pose start = poseFactory.of(88, 133, 270);
     private final Pose startshoottocornerintake = poseFactory.of(137.5, 124, 90);
-    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 79, 0); // control point
+    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 75, 0); // control point
     private final Pose cornersweepdown = poseFactory.of(130, 125 - SWEEP_DISTANCE_IN, 90);
     private final Pose cornersweepbackControl1 = poseFactory.of(136, 108, 0); // control point
     //finish garden intake, begin driving to shoot
@@ -74,9 +74,9 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     //volley 2 fired, begin moving to flower
     // Flower bar comes down at the start of the path below, heading turns 90 -> 270 along the way
     // Flower intake pauses FLOWER_WAIT_SEC at the flower
-    private final Pose shoot2toflower = poseFactory.of(96, 10.5, 270);
+    private final Pose shoot2toflower = poseFactory.of(98, 11.5, 270);
     private final Pose shoot2toflowerControl1 = poseFactory.of(98, 20, 0);
-    private final Pose flowerminisweep = poseFactory.of(96, 10.5 + SWEEP_DISTANCE_IN / 2, 270);
+    private final Pose flowerminisweep = poseFactory.of(98, 11.5 + SWEEP_DISTANCE_IN / 2, 270);
 
     //3rd shot pose
     private final Pose shoot3 = poseFactory.of(100, 10, 107.5);
@@ -88,7 +88,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     // Mini sweep in the x direction: intake pose minus half the sweep distance, then back in
     private final Pose flower2minisweep = poseFactory.of(flower2intake.x() - SWEEP_DISTANCE_IN / 2, flower2intake.y(), 0);
 
-    private final Pose thirdshottopark = poseFactory.of(128, 40, 180);
+    private final Pose thirdshottopark = poseFactory.of(132, 40, 180);
     private final Pose thirdshottoparkControl1 = poseFactory.of(96, 16, 0);
 
     // Autonomous routine
@@ -118,10 +118,10 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             instant(() -> shooter.setRpmOffset(0)),
             instant(shooter::spinUp),
             followOrSkip(flowertoshoot3()),
-            instant(() -> shooter.setFlowerBar(false)),
             instant(() -> shooter.setIntakePower(0)),
             waitMs(500),
             shooter.shoot(),
+            instant(() -> shooter.setFlowerBar(false)),
             // Flower 2 (same sequence as flower 1, different coordinates): bridge, intake, mini sweep in x, then shot 4
             instant(() -> shooter.setFlowerBar(true)),
             followOrSkip(shoot3toflower2bridge()),
