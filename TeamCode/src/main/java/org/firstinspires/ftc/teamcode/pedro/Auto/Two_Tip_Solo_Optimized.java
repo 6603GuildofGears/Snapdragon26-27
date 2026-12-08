@@ -37,6 +37,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     static final double CORNER_WAIT_SEC = 0.25; // sit at the corner with the intake running before leaving
     static final double SWEEP_DISTANCE_IN = 6; // how far down the wall (in y) the corner sweep goes before coming back
     static final double FLOWER_WAIT_SEC = 0.25; // sit at the flower with the intake running
+    static final double FLOWER_BAR_LIFT_WAIT_SEC = 0.2; // time for the bar to lift before driving out
     static final double SHOOT2_RPM_OFFSET = -40; // shoot 2 fires this far off the normal shooter rpm
     static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
     static final double STALL_MOVE_TOLERANCE_IN = 2; // movement smaller than this counts as not moving
@@ -115,6 +116,8 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             followOrSkip(flowerminisweepup()),
             followOrSkip(flowerminisweepin()),
             //Done with flower
+            instant(shooter::setFlowerBarMid),
+            waitMs(FLOWER_BAR_LIFT_WAIT_SEC * 1000),
             instant(() -> shooter.setRpmOffset(0)),
             instant(shooter::spinUp),
             followOrSkip(flowertoshoot3()),
@@ -130,6 +133,8 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             waitMs(FLOWER_WAIT_SEC * 1000),
             followOrSkip(flower2minisweepout()),
             followOrSkip(flower2minisweepin()),
+            instant(shooter::setFlowerBarMid),
+            waitMs(FLOWER_BAR_LIFT_WAIT_SEC * 1000),
             instant(() -> shooter.setRpmOffset(SHOOT2_RPM_OFFSET)),
             instant(shooter::spinUp),
             followOrSkip(flower2toshoot4()),

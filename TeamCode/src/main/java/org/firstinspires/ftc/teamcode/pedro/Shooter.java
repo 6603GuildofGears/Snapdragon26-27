@@ -44,6 +44,7 @@ public class Shooter {
 
     // Same positions as the TeleOps
     static final double FLOWER_BAR_DOWN = 0.7;
+    static final double FLOWER_BAR_MID = 0.4;
     static final double FLOWER_BAR_UP = 0.125;
 
     // Feed: one continuous feed with no pauses
@@ -93,6 +94,10 @@ public class Shooter {
 
     public void setFlowerBar(boolean down) {
         flowerBar.setPosition(down ? FLOWER_BAR_DOWN : FLOWER_BAR_UP);
+    }
+
+    public void setFlowerBarMid() {
+        flowerBar.setPosition(FLOWER_BAR_MID);
     }
 
     /** Spin up (closed loop), open the blocker, feed continuously, then shut everything off. */
