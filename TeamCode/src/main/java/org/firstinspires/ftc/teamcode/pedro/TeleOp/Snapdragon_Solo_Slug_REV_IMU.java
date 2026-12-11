@@ -74,7 +74,7 @@ public class Snapdragon_Solo_Slug_REV_IMU extends LinearOpMode {
     static final double FLOWER_BAR_DOWN = 0.7;
     static final double FLOWER_BAR_UP   = 0.125;
 
-    static final double DRIVE_SPEED = 0.8;
+    static final double DRIVE_SPEED = 1.0;
     static final double SLUG_SPEED = 0.25;
     // A stick command that speeds up (or reverses) by more than this ramps in halving steps (0.5, 0.75, 0.875, ... of the change) to limit voltage sag; anything else applies instantly
     static final double HARMONIC_RAMP_THRESHOLD = 0.5;

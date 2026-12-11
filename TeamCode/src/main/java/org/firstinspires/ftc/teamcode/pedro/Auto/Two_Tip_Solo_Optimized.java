@@ -34,9 +34,9 @@ import org.firstinspires.ftc.teamcode.pedro.Shooter;
 @Autonomous(name = "Two Tip Solo Optimized", group = "Two Tip")
 public class Two_Tip_Solo_Optimized extends LinearOpMode {
     static final double INTAKE_POWER = 1;
-    static final double CORNER_WAIT_SEC = 0.25; // sit at the corner with the intake running before leaving
-    static final double SWEEP_DISTANCE_IN = 6; // how far down the wall (in y) the corner sweep goes before coming back
-    static final double FLOWER_WAIT_SEC = 0.25; // sit at the flower with the intake running
+    // static final double CORNER_WAIT_SEC = 0; // sit at the corner with the intake running before leaving
+    static final double SWEEP_DISTANCE_IN = 4; // how far down the wall (in y) the corner sweep goes before coming back
+    // static final double FLOWER_WAIT_SEC = 0; // sit at the flower with the intake running
     static final double FLOWER_BAR_LIFT_WAIT_SEC = 0.2; // time for the bar to lift before driving out
     static final double SHOOT2_RPM_OFFSET = -40; // shoot 2 fires this far off the normal shooter rpm
     static final double STALL_TIMEOUT_SEC = 0.5; // no movement for this long mid-path = skip to the next path
@@ -63,9 +63,9 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
 
     private final Pose start = poseFactory.of(88, 133, 270);
     private final Pose startshoottocornerintake = poseFactory.of(137.5, 124, 90);
-    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 75, 0); // control point
+    private final Pose startshoottocornerintakeControl1 = poseFactory.of(119, 96, 0); // control point
     private final Pose cornersweepdown = poseFactory.of(130, 125 - SWEEP_DISTANCE_IN, 90);
-    private final Pose cornersweepbackControl1 = poseFactory.of(136, 108, 0); // control point
+    private final Pose cornersweepbackControl1 = poseFactory.of(136, 112, 0); // control point
     //finish garden intake, begin driving to shoot
     private final Pose cornerintaketoshoot2Control1 = poseFactory.of(110, 24, 0); // control point
 
@@ -75,9 +75,10 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     //volley 2 fired, begin moving to flower
     // Flower bar comes down at the start of the path below, heading turns 90 -> 270 along the way
     // Flower intake pauses FLOWER_WAIT_SEC at the flower
-    private final Pose shoot2toflower = poseFactory.of(98, 11.5, 270);
+    private final Pose shoot2toflower = poseFactory.of(98, 13.5, 270);
     private final Pose shoot2toflowerControl1 = poseFactory.of(98, 20, 0);
-    private final Pose flowerminisweep = poseFactory.of(98, 11.5 + SWEEP_DISTANCE_IN / 2, 270);
+    private final Pose flowerminisweep = poseFactory.of(98, 13.5 + SWEEP_DISTANCE_IN / 2, 270);
+    private final Pose flowerUnstuck = poseFactory.of(98, 16, 270);
 
     //3rd shot pose
     private final Pose shoot3 = poseFactory.of(100, 10, 107.5);
@@ -85,12 +86,12 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     //Intaking from flower #2, after shot 3. Shot 4 is fired from the same pose as shot 3
     private final Pose flower2intakebridge = poseFactory.of(120, 90, 0);
     private final Pose shoot3toflower2bridgeControl1 = poseFactory.of(120, 24, 0); // control point
-    private final Pose flower2intake = poseFactory.of(129.5, 90, 0);
+    private final Pose flower2intake = poseFactory.of(128.5, 90, 0);
     // Mini sweep in the x direction: intake pose minus half the sweep distance, then back in
     private final Pose flower2minisweep = poseFactory.of(flower2intake.x() - SWEEP_DISTANCE_IN / 2, flower2intake.y(), 0);
 
-    private final Pose thirdshottopark = poseFactory.of(132, 40, 180);
-    private final Pose thirdshottoparkControl1 = poseFactory.of(96, 16, 0);
+    private final Pose thirdshottopark = poseFactory.of(132, 16, 180);
+    // private final Pose thirdshottoparkControl1 = poseFactory.of(96, 16, 0);
 
     // Autonomous routine
     public Command autoRoutine() {
@@ -99,7 +100,7 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             // Intake runs from the start of the curve through the corner wait and the sweep, then on to the shoot pose
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             followOrSkip(startshoottocornerintake()),
-            waitMs(CORNER_WAIT_SEC * 1000),
+            // waitMs(CORNER_WAIT_SEC * 1000),
             followOrSkip(cornersweepdown()),
             followOrSkip(cornersweepback()),
             instant(() -> shooter.setRpmOffset(SHOOT2_RPM_OFFSET)),
@@ -111,26 +112,27 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
             // Intake runs from the start of the curve into the flower
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             followOrSkip(shoot2toflower()),
-            waitMs(FLOWER_WAIT_SEC * 1000),
+            // waitMs(FLOWER_WAIT_SEC * 1000),
             // Mini sweep: back up half the sweep distance (up in y, since the flower is at the bottom), then back in
             followOrSkip(flowerminisweepup()),
             followOrSkip(flowerminisweepin()),
             //Done with flower
-            instant(shooter::setFlowerBarMid),
             waitMs(FLOWER_BAR_LIFT_WAIT_SEC * 1000),
             instant(() -> shooter.setRpmOffset(0)),
             instant(shooter::spinUp),
-            followOrSkip(flowertoshoot3()),
-            instant(() -> shooter.setIntakePower(0)),
+            followOrSkip(flowerUnstuck()),
+            instant(shooter::setFlowerBarMid),
+            followOrSkip(flowerUnstuckShoot()),
             waitMs(500),
+            instant(() -> shooter.setIntakePower(0)),
             shooter.shoot(),
-            instant(() -> shooter.setFlowerBar(false)),
+            instant(shooter::setFlowerBarMid),
             // Flower 2 (same sequence as flower 1, different coordinates): bridge, intake, mini sweep in x, then shot 4
-            instant(() -> shooter.setFlowerBar(true)),
             followOrSkip(shoot3toflower2bridge()),
+            instant(() -> shooter.setFlowerBar(true)),
             instant(() -> shooter.setIntakePower(INTAKE_POWER)),
             followOrSkip(flower2bridgetointake()),
-            waitMs(FLOWER_WAIT_SEC * 1000),
+            // waitMs(FLOWER_WAIT_SEC * 1000),
             followOrSkip(flower2minisweepout()),
             followOrSkip(flower2minisweepin()),
             instant(shooter::setFlowerBarMid),
@@ -308,8 +310,12 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
         return Paths.line(flowerminisweep, shoot2toflower).constant(shoot2toflower);
     }
 
-    public Path flowertoshoot3() {
-        return Paths.line(shoot2toflower, shoot3).linear(shoot2toflower, shoot3);
+    public Path flowerUnstuck() {
+        return Paths.line(shoot2toflower, flowerUnstuck).linear(shoot2toflower, flowerUnstuck);
+    }
+
+    public Path flowerUnstuckShoot() {
+        return Paths.line(flowerUnstuck, shoot3).linear(flowerUnstuck, shoot3);
     }
 
     public Path shoot3toflower2bridge() {
@@ -333,6 +339,6 @@ public class Two_Tip_Solo_Optimized extends LinearOpMode {
     }
 
     public Path thirdshottopark() {
-        return Paths.curve(shoot3, thirdshottoparkControl1, thirdshottopark).constant(thirdshottopark);
+        return Paths.line(shoot3, thirdshottopark).constant(thirdshottopark);
     }
 }

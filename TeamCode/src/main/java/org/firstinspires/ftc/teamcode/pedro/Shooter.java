@@ -44,7 +44,7 @@ public class Shooter {
 
     // Same positions as the TeleOps
     static final double FLOWER_BAR_DOWN = 0.7;
-    static final double FLOWER_BAR_MID = 0.4;
+    static final double FLOWER_BAR_MID = 0.6;
     static final double FLOWER_BAR_UP = 0.125;
 
     // Feed: one continuous feed with no pauses
